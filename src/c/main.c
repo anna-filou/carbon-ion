@@ -900,7 +900,7 @@ static void prv_inbox_outlook(DictionaryIterator *iter, WeatherOutlook *o) {
 	o->days = b[3];
 	o->start = prv_read_uint32_le(b, 4, t->length);
 	o->end = prv_read_uint32_le(b, 8, t->length);
-	if (o->type > OUTLOOK_DRY)
+	if (o->type > OUTLOOK_TEMP)
 		o->type = OUTLOOK_NONE;
 }
 

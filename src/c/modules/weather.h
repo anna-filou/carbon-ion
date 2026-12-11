@@ -45,6 +45,7 @@ typedef enum {
 	OUTLOOK_PRECIP_NEXT = 2, /* "Drizzle in 4h" / "Rain tomorrow" (from start) */
 	OUTLOOK_WIND = 3,        /* "8 Bft tomorrow" (no precipitation for 7 days) */
 	OUTLOOK_DRY = 4,         /* "Dry for 7d" (days = days checked) */
+	OUTLOOK_TEMP = 5,        /* "30°C tomorrow" (kind = int8 high, days 1 = °F) */
 } OutlookType;
 
 typedef enum {

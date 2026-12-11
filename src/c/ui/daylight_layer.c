@@ -282,12 +282,17 @@ static void prv_draw_sun(const DrawCtx *d, int cx) {
 	GlyphXf t = prv_xf(d, cx, d->line_y);
 	GColor bg = d->is_light ? GColorWhite : GColorBlack;
 #if defined(PBL_COLOR)
-	GColor c = d->is_light ? GColorChromeYellow : GColorYellow;
+	/* Light theme: yellow alone vanishes on white, so a Windsor Tan rim and
+	 * rays around a Chrome Yellow core. */
+	GColor c = d->is_light ? GColorWindsorTan : GColorYellow;
+	GColor core = d->is_light ? GColorChromeYellow : GColorYellow;
 #else
 	GColor c = d->is_light ? GColorBlack : GColorWhite;
+	GColor core = c;
 #endif
 	gx_fill_rect(ctx, &t, GRect(-5, -1, 11, 3), bg); /* clear the track under the rays */
 	gx_fill_circle(ctx, &t, 0, 0, 2, c);
+	gx_fill_circle(ctx, &t, 0, 0, 1, core);
 	gx_line(ctx, &t, 0, -5, 0, -4, c);
 	gx_line(ctx, &t, 0, 4, 0, 5, c);
 	gx_line(ctx, &t, -5, 0, -4, 0, c);

@@ -57,5 +57,30 @@ check('Wire: 12 bytes, little-endian times', pk, [2, 1, 0, 0, 4, 3, 2, 1, 0xD0, 
 var wx = require('../src/pkjs/wxsend.js');
 var dict = wx.buildWeatherDict({ fetch_time: NOW, outlook: pk, wind_bft: [7, 8] });
 check('wxsend sends WEATHER_OUTLOOK and WEATHER_WIND_BFT', [dict.WEATHER_OUTLOOK, dict.WEATHER_WIND_BFT.slice(0, 3), dict.WEATHER_WIND_BFT.length], [pk, [7, 8, 0], 72]);
+/* 4.1.0: tomorrow's high far from today's (lower priority than weather). */
+(function () {
+	function local(off) { var d = new Date(NOW * 1000); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off); return d.getTime() / 1000; }
+	var m1 = local(1), m2 = local(2);
+	function tg(today, tmw) {
+		var x = grid();
+		for (var i = 0; i < 72; i++) x.temp[i] = x.time[i] >= m1 && x.time[i] < m2 ? tmw : today;
+		x.valid_hours = 72;
+		return x;
+	}
+	var o = O.compute(tg(20, 30), NOW, 6, null);
+	check('Tomorrow 10 °C warmer: TEMP 30, tomorrow', [o.type, o.kind, o.days, o.start, o.end], [O.TYPE.TEMP, 30, 0, m1, m2]);
+	o = O.compute(tg(12, 3), NOW, 6, null);
+	check('Tomorrow 9 °C colder: TEMP 3', [o.type, o.kind], [O.TYPE.TEMP, 3]);
+	check('7 °C change: no TEMP', O.compute(tg(20, 27), NOW, 6, null).type, O.TYPE.DRY);
+	o = O.compute(tg(10, -2), NOW, 6, null, 'fahrenheit');
+	check('Fahrenheit: kind in °F, days 1, packs signed', [o.kind, o.days, O.pack(o)[1]], [28, 1, 28]);
+	check('Negative high packs as int8', O.pack(O.compute(tg(10, -2), NOW, 6, null))[1], 254);
+	var w = tg(20, 30);
+	for (var k = ns + 2; k < ns + 5; k++) { w.wmo_code[k] = 61; w.pop[k] = 80; }
+	check('Rain wins over a temperature change', O.compute(w, NOW, 6, null).type, O.TYPE.PRECIP_NEXT);
+	w = tg(20, 30); for (var j = 0; j < 72; j++) w.wind[j] = 45;
+	check('Wind wins over a temperature change', O.compute(w, NOW, 6, null).type, O.TYPE.WIND);
+})();
+
 console.log(pass + '/' + (pass + fail) + ' passed');
 process.exit(fail ? 1 : 0);

@@ -5,7 +5,11 @@
  *   2. precipitation coming       PRECIP_NEXT (start, end)
  *   3. no precipitation for 7 days but sustained wind >= the threshold
  *                                 WIND (bft, start)
- *   4. otherwise                  DRY (days checked)
+ *   4. tomorrow's high at least TEMP_JUMP °C above or below today's
+ *                                 TEMP (kind = tomorrow's high, signed, in the
+ *                                 user's unit; days = 1 for °F; start/end =
+ *                                 tomorrow)
+ *   5. otherwise                  DRY (days checked)
  * Hourly data first (about 60 h), then Open-Meteo daily rows for the rest.
  * The watch words it ("Rain for 4h", "Snow in 2d", "8 Bft tomorrow", ...).
  *
@@ -16,13 +20,14 @@
  */
 var P = require('./provider');
 
-var TYPE = { NONE: 0, PRECIP_NOW: 1, PRECIP_NEXT: 2, WIND: 3, DRY: 4 };
+var TYPE = { NONE: 0, PRECIP_NOW: 1, PRECIP_NEXT: 2, WIND: 3, DRY: 4, TEMP: 5 };
 var KIND = { DRIZZLE: 0, RAIN: 1, SNOW: 2, SLEET: 3, HAIL: 4, STORM: 5 };
 var DAYS = 7;
 var WET_POP = 30;      /* % chance an hour needs to count as wet */
 var WET_MM = 0.1;      /* mm/h that count as wet without a precipitation code */
 var DAY_POP = 40;      /* daily rows: highest hourly chance */
 var DAY_MM = 1;        /* daily rows: day total in mm */
+var TEMP_JUMP = 8;     /* °C between today's and tomorrow's high */
 
 /* WMO code → kind; null for dry codes. */
 function kindOf(code, mm) {
@@ -69,9 +74,22 @@ function wetDay(d) {
  * @param {number} nowSec
  * @param {number} thrBft   wind threshold in Beaufort (0 = off)
  * @param {Array}  [daily]  [{t, code, psum, pmax, wmax}] local-midnight rows
+ * @param {string} [unit]   'fahrenheit' for °F (temperature change only)
  * @returns {{type, kind, bft, days, start, end}}
  */
-function compute(g, nowSec, thrBft, daily) {
+/* Highest hourly temperature in [a, b) (°C) and how many hours had one. */
+function dayMax(g, a, b, last) {
+	var m = null, n = 0;
+	for (var i = 0; i < last; i++) {
+		var t = g.time[i], v = g.temp[i];
+		if (t < a || t >= b || v === null || v === undefined) continue;
+		n++;
+		if (m === null || v > m) m = v;
+	}
+	return { max: m, n: n };
+}
+
+function compute(g, nowSec, thrBft, daily, unit) {
 	var out = { type: TYPE.NONE, kind: 0, bft: 0, days: 0, start: 0, end: 0 };
 	var nowSlot = Math.floor((nowSec - g.start) / 3600);
 	if (nowSlot < 0 || nowSlot >= P.HOURS) return out;
@@ -133,7 +151,25 @@ function compute(g, nowSec, thrBft, daily) {
 			return out;
 		}
 	}
-	/* 4: dry for the days checked. */
+	/* 4: tomorrow much warmer or colder than today (daily highs). */
+	var dt = new Date(nowSec * 1000);
+	dt.setHours(0, 0, 0, 0);
+	var m0 = dt.getTime() / 1000;
+	dt.setDate(dt.getDate() + 1);
+	var m1 = dt.getTime() / 1000;
+	dt.setDate(dt.getDate() + 1);
+	var m2 = dt.getTime() / 1000;
+	var td = dayMax(g, m0, m1, last), tm = dayMax(g, m1, m2, last);
+	if (td.n >= 6 && tm.n >= 18 && Math.abs(Math.round(tm.max) - Math.round(td.max)) >= TEMP_JUMP) {
+		var f = unit === 'fahrenheit';
+		out.type = TYPE.TEMP;
+		out.kind = Math.max(-128, Math.min(127, Math.round(f ? tm.max * 9 / 5 + 32 : tm.max)));
+		out.days = f ? 1 : 0;
+		out.start = m1;
+		out.end = m2;
+		return out;
+	}
+	/* 5: dry for the days checked. */
 	out.type = TYPE.DRY;
 	var covered = rows.length ? Math.min(horizon, rows[rows.length - 1].t + 86400) : hourlyEnd;
 	out.days = Math.max(1, Math.min(DAYS, Math.floor((covered - nowSec) / 86400 + 0.5)));
@@ -146,4 +182,4 @@ function pack(o) {
 	return [o.type & 255, o.kind & 255, o.bft & 255, o.days & 255].concat(u32(o.start), u32(o.end));
 }
 
-module.exports = { TYPE: TYPE, KIND: KIND, DAYS: DAYS, kindOf: kindOf, compute: compute, pack: pack };
+module.exports = { TYPE: TYPE, KIND: KIND, DAYS: DAYS, TEMP_JUMP: TEMP_JUMP, kindOf: kindOf, compute: compute, pack: pack };

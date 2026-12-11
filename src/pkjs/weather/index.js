@@ -98,7 +98,7 @@ function finish(g, o, deps, cb) {
 	}
 	writeJson(deps.store, PREV_GRID, { lat: o.lat, lon: o.lon, grid: g });
 	var p = P.toPayload(g, o.unit, o.fogOn, o.now, o.windBft, o.fogVis);
-	p.outlook = Outlook.pack(Outlook.compute(g, o.now, o.windBft, g.daily));
+	p.outlook = Outlook.pack(Outlook.compute(g, o.now, o.windBft, g.daily, o.unit));
 	var pv = PROVIDERS[g.provider];
 	p.attribution = pv ? (pv.attributionFor ? pv.attributionFor(o) : pv.attribution) : '';
 	cb(null, p, g);

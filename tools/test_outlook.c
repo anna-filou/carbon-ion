@@ -27,6 +27,11 @@ int main(void) {
 	outlook_format(OL_WIND, 0, 7, 0, now + 3 * 3600, now + 6 * 3600, now, b, sizeof b); eq(b, "7 Bft in 3h", "wind 3h");
 	outlook_format(OL_WIND, 0, 6, 0, now - 60, now + 6 * 3600, now, b, sizeof b); eq(b, "6 Bft now", "wind now");
 	outlook_format(OL_DRY, 0, 0, 7, 0, 0, now, b, sizeof b); eq(b, "Dry for 7d", "dry");
+	outlook_format(OL_TEMP, 30, 0, 0, now + 11 * 3600, now + 35 * 3600, now, b, sizeof b); eq(b, "30\xc2\xb0" "C tomorrow", "temp hot");
+	outlook_format(OL_TEMP, (uint8_t)(int8_t)-3, 0, 0, now + 11 * 3600, now + 35 * 3600, now, b, sizeof b); eq(b, "-3\xc2\xb0" "C tomorrow", "temp cold");
+	outlook_format(OL_TEMP, 86, 0, 1, now + 11 * 3600, now + 35 * 3600, now, b, sizeof b); eq(b, "86\xc2\xb0" "F tomorrow", "temp F");
+	ty = outlook_format(OL_TEMP, 30, 0, 0, now - 60, now + 24 * 3600, now, b, sizeof b); eq(b, "", "temp: tomorrow has come");
+	if (ty != OL_NONE) { printf("FAIL temp over type\n"); fails++; }
 	/* 13:14 + 11h = 00:14 tomorrow: under 12 h stays in hours */
 	outlook_rel(b, sizeof b, now + 11 * 3600, now); eq(b, "11h", "rel 11h");
 	outlook_steps(b, sizeof b, 450); eq(b, "450", "steps 450");

@@ -5,6 +5,7 @@
  *   precipitation now:   "Rain for 4h", "Snow for 45m", "Rain until tomorrow", "Rain for 3d"
  *   precipitation next:  "Drizzle in 4h", "Rain tomorrow", "Rain in 2d"
  *   wind (no rain 7 d):  "8 Bft tomorrow", "7 Bft in 3h", "7 Bft now"
+ *   big change tomorrow: "30°C tomorrow", "0°C tomorrow"
  *   nothing:             "Dry for 7d"
  * Thunderstorms show the bolt alone, so their text has no word: "In 4h",
  * "Tomorrow", "For 3h". Relative times: minutes under an hour, hours under
@@ -20,7 +21,7 @@
 #include <time.h>
 
 /* Kinds and types: see WeatherOutlook in weather.h (kept in step). */
-enum { OL_NONE = 0, OL_PRECIP_NOW = 1, OL_PRECIP_NEXT = 2, OL_WIND = 3, OL_DRY = 4 };
+enum { OL_NONE = 0, OL_PRECIP_NOW = 1, OL_PRECIP_NEXT = 2, OL_WIND = 3, OL_DRY = 4, OL_TEMP = 5 };
 enum { OL_DRIZZLE = 0, OL_RAIN = 1, OL_SNOW = 2, OL_SLEET = 3, OL_HAIL = 4, OL_STORM = 5 };
 
 /* Local calendar day number (days since 1970-01-01 in local time). */
@@ -126,6 +127,12 @@ static inline int outlook_format(uint8_t type, uint8_t kind, uint8_t bft, uint8_
 	case OL_DRY:
 		snprintf(out, n, "Dry for %dd", days ? days : 7);
 		return OL_DRY;
+	case OL_TEMP:
+		/* Only before tomorrow starts; afterwards a fresh fetch decides. */
+		if ((time_t)start <= now)
+			return OL_NONE;
+		snprintf(out, n, "%d\xc2\xb0%c tomorrow", (int)(int8_t)kind, days ? 'F' : 'C');
+		return OL_TEMP;
 	default:
 		return OL_NONE;
 	}

@@ -5,7 +5,7 @@ Changes since 4.0.0. The version number is not bumped yet.
 ## Watchface (Pebble Time 2)
 
 **Weather line above the clock**
-- Shows, in order of priority: precipitation now ("Rain for 2h"), precipitation coming ("Rain in 3h", "Rain tomorrow"), strong wind ("7 Bft in 3h"), or "Dry for 7d".
+- Shows, in order of priority: precipitation now ("Rain for 2h"), precipitation coming ("Rain in 3h", "Rain tomorrow"), strong wind ("7 Bft in 3h"), a big temperature change ("30°C tomorrow" when tomorrow's high is at least 8 °C above or below today's), or "Dry for 7d".
 - After a separator, a calendar icon and the time to the next event ("3h"), if an event starts within 12 hours.
 
 **Line below the clock**
@@ -27,7 +27,7 @@ Changes since 4.0.0. The version number is not bumped yet.
 - Light from sunrise to sunset, dark at night. Dark when there is no weather data.
 
 **Other**
-- Day/night bar: noon is a yellow sun with rays, midnight a crescent moon. New setting **Moon at midnight**: Crescent (default) or Current moon phase.
+- Day/night bar: noon is a yellow sun with rays (light theme: Windsor Tan rim and rays around a Chrome Yellow core), midnight a crescent moon. New setting **Moon at midnight**: Crescent (default) or Current moon phase.
 - Range labels show hours ahead and past: 12h·2h, 18h·2h, 24h·3h, 36h·5h, 48h·6h.
 - Quiet Time icon: outlined speaker with an X.
 - No dark reds on the dark theme: the missing-data line, battery markers at 5 and 0 %, the needle on other models and red calendar markers now use Sunset Orange or Melon.
@@ -51,7 +51,7 @@ Changes since 4.0.0. The version number is not bumped yet.
 ## Technical
 
 - New AppMessage keys 10098–10106 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3, SETTING_MOON_PHASE).
-- WEATHER_OUTLOOK is 12 bytes: type, kind, bft, days, start (u32 LE), end (u32 LE).
+- WEATHER_OUTLOOK is 12 bytes: type, kind, bft, days, start (u32 LE), end (u32 LE). Type 5 (temperature change): kind = tomorrow's high as int8 in the user's unit, days = 1 for °F.
 - Weather persist version 8.
 - Manifest permissions: Location, Calendar, Internet (weather provider domains).
 - Demo scenarios now mark only their 36 filled hours as valid, which removes the spike at the right edge of the chart. `DEMO_DARK=1` builds a demo in the dark theme.
