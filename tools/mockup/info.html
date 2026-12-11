@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:G;src:url(roboto-condensed-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:G;src:url(roboto-condensed-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:I;src:url(IcoMoon-Regular.ttf)}
+body{margin:0;background:#1d1d1f;color:#ddd;font:15px/1.4 system-ui,sans-serif;padding:28px 36px}
+.row{display:flex;gap:48px;align-items:flex-start}
+.face h2{font-size:17px;margin:0 0 10px;color:#fff;font-weight:600}
+canvas{image-rendering:pixelated;width:600px;height:684px;border-radius:18px;display:block}
+.small{display:flex;gap:16px;margin-top:14px;align-items:flex-end;color:#999;font-size:13px}
+.small canvas{width:200px;height:228px;border-radius:6px}
+ul{margin:8px 0 0;padding-left:18px;color:#bbb;max-width:600px}
+li{margin:2px 0}
+</style></head><body>
+<div class="row">
+ <div class="face"><h2>Info line in Gothic 24 Bold (matches proposed city)</h2><canvas id="a" width="200" height="228"></canvas>
+  <div class="small"><canvas id="a1" width="200" height="228"></canvas><span>actual size (1&times;)</span></div></div>
+ <div class="face"><h2>Info line in Gothic 18 Bold</h2><canvas id="b" width="200" height="228"></canvas>
+  <div class="small"><canvas id="b1" width="200" height="228"></canvas><span>actual size (1&times;)</span></div>
+  <ul>
+   <li>Replaces the date line: <b>Wed 9 | steps 450 | sleep 9h 33</b></li>
+   <li>Shoe and sleeping-moon icons are 1-bit pixel art (no emoji), bottom-aligned to the digits</li>
+   <li>Separators: dark grey bars. Steps removed from the right of the clock (now in this line)</li>
+   <li>Everything else as in the previous proposal (rain chart 20 px, bigger fog, bold city)</li>
+  </ul></div>
+</div>
+<script>
+const W=200,H=228;
+const P_={black:'#000',white:'#fff',lg:'#aaaaaa',dg:'#555555',red:'#ff0000',cobalt:'#0055aa',picton:'#55aaff',
+ cadet:'#55aaaa',aqua:'#55ffaa',tiffany:'#00aaaa'};
+const CAP=0.711, GCAP={14:9,18:11,24:15,28:18};
+
+function blit(ctx,c,color){const d=c.getImageData(0,0,W,H).data;ctx.fillStyle=color;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[(y*W+x)*4+3]>115)ctx.fillRect(x,y,1,1);}
+function off(){const o=document.createElement('canvas');o.width=W;o.height=H;return o.getContext('2d');}
+function txt(ctx,s,{weight=400,cap=11,x,top,color='#fff',align='left'}){
+  const c=off();c.font=`${weight} ${cap/CAP}px G`;c.textAlign=align;c.fillStyle='#fff';
+  c.fillText(s,x,top+cap);blit(ctx,c,color);return c.measureText(s).width;}
+function icon(ctx,code,{size,x,cy,color='#fff'}){const c=off();c.font=`${size}px I`;c.textAlign='center';
+  c.textBaseline='middle';c.fillStyle='#fff';c.fillText(String.fromCodePoint(code),x,cy);blit(ctx,c,color);}
+const px=(ctx,x,y,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,1,1);};
+const rect=(ctx,x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+
+// Leco-style blocky digits: 3 cols (stroke, gap, stroke) x 5 rows
+const DIG={'1':["##.",".#.",".#.",".#.","###"],'3':["###","..#","###","..#","###"],'4':["#.#","#.#","###","..#","..#"]};
+const CW=[9,13,9],RH=[8,9,8,9,8];
+function clock(ctx,s,top){const gap=5,colW=8,dw=31;
+  let w=0;for(const k of s)w+=(k==':'?colW:dw)+gap;w-=gap;let x=Math.round((W-w)/2);
+  for(const k of s){if(k==':'){rect(ctx,x,top+9,colW,8,'#fff');rect(ctx,x,top+26,colW,8,'#fff');x+=colW+gap;continue;}
+    let yy=top;DIG[k].forEach((r,j)=>{let xx=x;[...r].forEach((b,i)=>{if(b=='#')rect(ctx,xx,yy,CW[i],RH[j],'#fff');xx+=CW[i];});yy+=RH[j];});
+    x+=dw+gap;}
+  return x;}
+
+// fog: two wavy rows, checkered DarkGray / LightGray
+function fog(ctx,cx,cy,big){
+  const wave=big?[0,-1,-2,-2,-1,0,1,2,2,1,0,-1,-2,-2,-1]:[0,-1,-1,0,1,1,0,-1,-1,0,1];
+  const rows=big?[-3,3]:[-2,2];const n=wave.length;
+  const pp=(x,y)=>px(ctx,x,y,((x+y)&1)?P_.lg:P_.dg);
+  rows.forEach(dy=>{for(let k=0;k<n;k++){const x=cx-(n>>1)+k;pp(x,cy+dy+wave[k]);
+    if(k<n-1&&wave[k+1]!=wave[k])pp(x,cy+dy+wave[k+1]);
+    if(big)pp(x,cy+dy+wave[k]+1);}});
+}
+function line2(ctx,x1,x2,y){for(let x=x1;x<=x2;x++)px(ctx,x,y,((x+y)&1)?P_.lg:P_.dg);}
+
+
+const SHOE=["####............","####............","#####...........","######..........","###.####........","####.#####......","##############..","###############.","################","................","################"];
+const SHOE_S=["###.........","###.........","####........","##.###......","###.####....","###########.","############","............","############"];
+function moonBits(n){const r=[];const R=n/2-0.5;for(let y=0;y<n;y++){let s='';for(let x=0;x<n;x++){
+  const a=(x-R)**2+(y-R)**2<=R*R+0.5, b=(x-R-n*0.33)**2+(y-R+n*0.2)**2<=(R*0.95)**2;s+=(a&&!b)?'#':'.';}r.push(s);}return r;}
+const Z=["####","..#.",".#..","####"];
+function bits(ctx,b,x,y,c){b.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch=='#')px(ctx,x+i,y+j,c);}));}
+function tw(s,w,cap){const c=off();c.font=`${w} ${cap/CAP}px G`;return Math.round(c.measureText(s).width);}
+function infoLine(ctx,top,P){
+  const cap=P.dateCap,w=P.dateW,big=cap>=15;
+  const shoe=big?SHOE:SHOE_S, moon=moonBits(big?14:11);
+  const segs=[['t','Wed 9'],['sep'],['i',shoe,P.iconCol],['g',3],['t','450'],['sep'],['moon',moon],['g',3],['t','9h 33']];
+  const sepW=big?11:11;
+  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?sepW:s[0]=='g'?s[1]:s[0]=='i'?s[1][0].length:s[1][0].length+5;
+  let total=segs.reduce((a,s)=>a+wid(s),0);let x=Math.round((W-total)/2);
+  for(const s of segs){const sw=wid(s);
+    if(s[0]=='t')txt(ctx,s[1],{weight:w,cap,x,top});
+    else if(s[0]=='sep')rect(ctx,x+(sw>>1),top-1,big?2:1,cap+2,P_.dg);
+    else if(s[0]=='i')bits(ctx,s[1],x,top+cap-s[1].length,P.iconCol);
+    else if(s[0]=='moon'){bits(ctx,s[1],x,top+cap-s[1].length,P.sleepCol);bits(ctx,Z,x+s[1][0].length+1,top-1,P.sleepCol);}
+    x+=sw;}
+  return total;
+}
+
+const HRS=24,PAST=4.8; // 1/5 past
+const hx=h=>Math.round((h+PAST)*W/HRS);
+const NOW=hx(0);
+const temps=[],feels=[];
+for(let i=-5;i<=20;i++){const t=i<0?11-i*0.42:i<9?11+0.15*Math.sin(i):11-(i-9)*0.42;temps.push(Math.max(7,t));feels.push(Math.max(5.3,t)-2.4+0.5*Math.sin(i*0.8));}
+const rain=[.95,.9,.8,.7,.6,.55,.45,.35,.3,.25,.2,.12,.08,.05];
+
+function face(ctx,P){
+  rect(ctx,0,0,W,H,'#000');
+  // daylight track (centre y=8)
+  const ly=8;
+  rect(ctx,0,ly,W,1,P_.lg);
+  const sr=hx(-6.5),ss=hx(7);
+  rect(ctx,Math.max(0,sr),ly-1,ss-Math.max(0,sr),3,'#fff');
+  [ss,hx(17.3)].forEach(x=>rect(ctx,x,ly-4,1,9,'#fff'));
+  // moon (full) at midnight + new moon dot
+  ctx.fillStyle='#000';ctx.beginPath();ctx.arc(hx(11)+.5,ly+.5,4,0,7);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.beginPath();ctx.arc(hx(11)+.5,ly+.5,3,0,7);ctx.stroke();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(hx(-2.5)+.5,ly+.5,3,0,7);ctx.fill();
+  // clouds: scalloped band (overcast)
+  const cy0=P.dayH+1;
+  for(let x=0;x<W;x++){const ph=x%5;const h=(ph==0||ph==4)?2:3;rect(ctx,x,cy0,1,h,'#fff');}
+  for(let x=2;x<W;x+=5)rect(ctx,x,cy0+3,1,1,'#fff');
+  // rain bars from top of rain row
+  const rY=P.dayH+P.cloudH;
+  rain.forEach((r,i)=>{const x1=hx(i-4),x2=hx(i-3);const h=Math.max(1,Math.round(r*P.rainH));
+    rect(ctx,x1,rY,x2-x1-1,h,r>0.65?P_.picton:P_.cobalt);});
+  // now line (red, T top) through top strips
+  rect(ctx,NOW-2,0,5,1,P_.red);rect(ctx,NOW,0,1,ly+7,P_.red);
+  // fog span in event row: range line with end ticks + wave glyph
+  const eY=rY+P.rainH,ecy=eY+Math.floor(P.evH/2);
+  const f1=hx(-3),f2=hx(5),tk=P.fogTick;
+  line2(ctx,f1,f2,ecy);for(let y=ecy-tk;y<=ecy+tk;y++){px(ctx,f1,y,P_.lg);px(ctx,f2,y,P_.lg);}
+  const gx=Math.round((f1+f2)/2),gw=P.fogBig?17:13;
+  rect(ctx,gx-(gw>>1),ecy-(P.fogBig?6:4),gw,P.fogBig?13:9,'#000');
+  fog(ctx,gx,ecy-1,P.fogBig);
+  // time block
+  const tb=eY+P.evH;
+  const cw=txt(ctx,'Ollon',{weight:P.cityW,cap:P.cityCap,x:100,top:tb+P.cityTop,align:'center'});
+  icon(ctx,0xF4B7,{size:P.condIcon,x:Math.round(100+cw/2+5+P.condIcon/2),cy:tb+P.cityTop+P.cityCap/2,color:'#fff'});
+  const dTop=tb+P.digitTop;
+  const right=clock(ctx,'13:14',dTop);
+  const sx=Math.round((right+W)/2)+1;
+  if(!P.info){txt(ctx,'4',{weight:P.stepW,cap:P.stepCap,x:sx,top:dTop+P.stepTop,align:'center',color:P_.lg});
+  txt(ctx,'K',{weight:P.stepW,cap:P.kCap,x:sx,top:dTop+P.stepTop+P.stepCap+3,align:'center',color:P_.lg});
+  txt(ctx,'Wednesday, Sep 9',{weight:P.dateW,cap:P.dateCap,x:100,top:dTop+42+P.dateGap,align:'center'});}
+  else{const lw=infoLine(ctx,dTop+42+P.dateGap,P);console.log('info width',P.dateCap,lw);}
+  // temp chart 172..228
+  const T0=172,TH=56,lo=Math.min(...feels)-0.5,hi=Math.max(...temps)+0.3;
+  const ty=t=>T0+3+(1-(t-lo)/(hi-lo))*(TH-10);
+  const at=(arr,x)=>{const f=x/W*25,i=Math.min(24,Math.floor(f));return arr[i]+(arr[i+1]-arr[i])*(f-i);};
+  let prev=null;
+  for(let x=0;x<W;x++){const y=Math.round(ty(at(temps,x)));
+    if(x>NOW){rect(ctx,x,y,1,T0+TH-y,P_.cadet);rect(ctx,x,y,1,2,P_.aqua);}
+    else{const a=prev??y;rect(ctx,x,Math.min(a,y),1,Math.abs(a-y)+2,'#fff');}
+    prev=y;
+    const fy=Math.round(ty(at(feels,x)));if(x%5<3)px(ctx,x,fy,'#fff');}
+  rect(ctx,NOW,T0-2,1,TH+2,P_.red);
+  for(let h=-4;h<=19;h++){const x=hx(h);rect(ctx,x,H-3,1,3,'#fff');}
+  // labels: right-aligned column at x~22, halo-free like the watch
+  const z=(TH-2)/3,lx=P.labelX;
+  const lab=(s,cap,w,i)=>{const top=Math.round(T0+z*i+(z-cap)/2);
+    // black knock-out behind labels so they read on the line
+    txt(ctx,s,{weight:w,cap,x:lx,top,align:'right'});};
+  lab(String(Math.round(Math.max(...temps))),P.hlCap,P.hlW,0);
+  lab(String(Math.round(temps[5])),GCAP[24],700,1);
+  lab(String(Math.round(Math.min(...temps))),P.hlCap,P.hlW,2);
+}
+const INFO24=Object.assign({},null);
+const CUR={dayH:18,cloudH:14,rainH:29,evH:12,fogBig:false,fogTick:2,cityW:400,cityCap:GCAP[18],cityTop:3,condIcon:18,
+  digitTop:19,stepW:400,stepCap:GCAP[18],kCap:GCAP[14],stepTop:8,dateW:400,dateCap:GCAP[18],dateGap:10,
+  hlCap:GCAP[18],hlW:400,labelX:35};
+const NEW={dayH:18,cloudH:14,rainH:20,evH:16,fogBig:true,fogTick:3,cityW:700,cityCap:GCAP[24],cityTop:3,condIcon:22,
+  digitTop:25,stepW:700,stepCap:GCAP[24],kCap:GCAP[18],stepTop:3,dateW:700,dateCap:GCAP[24],dateGap:8,
+  hlCap:GCAP[18],hlW:700,labelX:35};
+Promise.all(['400 20px G','700 20px G'].map(f=>document.fonts.load(f))).then(()=>document.fonts.load('20px I','')).then(()=>{
+  const A={...NEW,info:true,iconCol:'#fff',sleepCol:'#fff'};
+  const B={...NEW,info:true,dateCap:GCAP[18],iconCol:'#fff',sleepCol:'#fff'};
+  for(const [id,P] of [['a',A],['a1',A],['b',B],['b1',B]])face(document.getElementById(id).getContext('2d'),P);
+  document.body.dataset.ready=1;});
+</script></body></html>
