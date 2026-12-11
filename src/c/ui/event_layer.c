@@ -93,15 +93,18 @@ static const char *prv_event_icon(uint8_t code, bool strong, GColor *out_color,
 // Scan hourly_code to identify consecutive runs of the same event type.
 // Also appends a single MISSING span for hours >= hours_remaining.
 // Returns the number of spans found and populates the spans array.
-/* Priority per hour: tornado > thunder > snow (WMO codes) > wind (gust
- * bits, 2.9.3) > fog. Collisions resolve to one span per run. */
+/* Priority per hour: tornado > thunder > wind (strong-wind bits) > snow
+ * (WMO codes) > fog; snow beat wind before 4.1.0. Collisions resolve to one span per run. */
 static bool prv_fog_on(void) { return settings_get()->fog_indicator; }
 
 static const char *prv_hour_event(const uint8_t *codes, const uint8_t *fog,
                                   const uint8_t *wind, const uint8_t *storm, int i,
                                   GColor *out_color, EventKind *out_kind) {
 	const char *icon = prv_event_icon(codes[i], storm && storm[i], out_color, out_kind);
-	if (icon)
+	/* 4.1.0: snow with strong wind shows the wind; the rain bars already
+	 * show the snow. */
+	bool snow = icon && *out_kind == EVENT_KIND_SNOW;
+	if (icon && !(snow && wind && wind[i]))
 		return icon;
 	if (wind && wind[i]) {
 		*out_color = GColorIslamicGreen;

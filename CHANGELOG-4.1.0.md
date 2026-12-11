@@ -20,6 +20,7 @@ Changes since 4.0.0. The version number is not bumped yet.
 **Wind in Beaufort**
 - New setting: Strong wind Off / 5 / 6 / 7 / 8 Bft (default 6), based on sustained wind.
 - The wind row shows the Beaufort number: yellow, Melon above 7 Bft.
+- Hours with both snow and strong wind show the wind, not the snowflake. The rain bars already show the snow.
 
 **Theme: Auto**
 - Light from sunrise to sunset, dark at night. Dark when there is no weather data.
