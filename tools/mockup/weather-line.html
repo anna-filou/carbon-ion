@@ -30,8 +30,9 @@ li{margin:2px 0}
    <br>2. precipitation coming: "Drizzle in 4h", "[storm] Tomorrow", "Rain in 2d"
    <br>3. no precipitation for 7 days but strong wind (≥ 6 Bft): "8 Bft tomorrow", "7 Bft in 3h" (wind colours: yellow, Melon above 7)
    <br>4. nothing: "Dry for 7d"</li>
- <li>Top-line icons: drizzle = one drop, rain = three upright drops (pixel art, Picton Blue); snow, storm and wind keep their icons</li>
- <li>Calendar: if an event starts in the next 12 h, the top line adds a separator, a calendar icon and "in 3h"</li>
+ <li>Top-line icons: drizzle = one drop, rain = three upright drops (pixel art, Picton Blue); snow = solid snowflake, storm = solid cloud with a bolt, all pixel art at the same size</li>
+ <li>Calendar: if an event starts in the next 12 h, the top line adds a separator, a calendar icon in that calendar's colour and "3h"</li>
+ <li>Icons: all about 15–16 px tall and centred on the text's cap height (top and bottom lines)</li>
  <li>Sun rays off by default; only the "Dry week, calm" face shows them</li>
  <li>Chart: light red temp, dashed white feels-like, blue chance of precipitation with Cobalt fill; night hatched; hour labels (setting <b>Show hours</b>)</li>
 </ul>
@@ -117,30 +118,49 @@ for(let i=-5;i<=20;i++){const t=i<0?11-i*0.42:i<9?11+0.15*Math.sin(i):11-(i-9)*0
 const G18=GCAP[18];
 
 // pixel-art precip icons for the top line (the font's cloud icons are too alike at this size)
-const DROP=[".....#.....",".....#.....","....###....","....###....","...#####...","..#######..",".#########.","###########","###########","###########","###########",".#########.","..#######..","...#####..."];
+const DROP=[".....#.....",".....#.....",".....#.....","....###....","....###....","...#####...","..#######..",".#########.","###########","###########","###########","###########",".#########.","..#######..","...#####..."];
 const DROP_S=["..#..","..#..",".###.",".###.","#####","#####","#####","#####",".###.","..#.."];
 function dropsBits(){const w=17,h=16,g=Array.from({length:h},()=>Array(w).fill('.'));
   [[0,6],[6,0],[12,6]].forEach(([ox,oy])=>DROP_S.forEach((r,j)=>[...r].forEach((c,i)=>{if(c=='#')g[oy+j][ox+i]='#';})));
   return g.map(r=>r.join(''));}
 const DROPS=dropsBits();
-const CAL=["..#.....#..","..#.....#..","###########","###########","#.........#","#.#.#.#.#.#","#.........#","#.#.#.#.#.#","#.........#","#.#.#.#...#","#.........#","###########"];
+// solid shape icons drawn with paths, thresholded to 1-bit (16 px box)
+function shapeBits(draw,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle=g.strokeStyle='#fff';draw(g);
+  const d=g.getImageData(0,0,w,h).data,r=[];for(let y=0;y<h;y++){let s='';for(let x=0;x<w;x++)s+=d[(y*w+x)*4+3]>110?'#':'.';r.push(s);}return r;}
+let SNOW,STORM;
+function makeShapes(){
+  // snowflake 15x15: 8 arms (axis arms 7 px, diagonals 5 px) with V tips
+  const n=15,c=7,g=Array.from({length:n},()=>Array(n).fill('.')),set=(x,y)=>{if(x>=0&&y>=0&&x<n&&y<n)g[y][x]='#';};
+  for(const [ux,uy,L] of [[0,-1,7],[0,1,7],[-1,0,7],[1,0,7],[1,1,5],[-1,-1,5],[1,-1,5],[-1,1,5]]){
+    for(let k=0;k<=L;k++)set(c+ux*k,c+uy*k);
+    const ex=c+ux*(L-2),ey=c+uy*(L-2),px_=-uy,py_=ux; // V from 2 px inside the tip
+    if(ux==0||uy==0){set(ex+px_,ey+py_);set(ex-px_,ey-py_);set(ex+px_*2-ux,ey+py_*2-uy);set(ex-px_*2-ux,ey-py_*2-uy);}
+    else{set(ex+ux,ey);set(ex,ey+uy);}}
+  SNOW=g.map(r=>r.join(''));
+  STORM=["......####.......","....########.....","...##########....",".##############..","################.","#################","#################",".###############.",".................",".......###.......","......###........",".....######......",".......###.......","......###........",".....##..........",".....#..........."];
+}
+
+
+const CAL=["...##.....##...","...##.....##...","###############","###############","###############","#.............#","#.##..##..##..#","#.##..##..##..#","#.............#","#.##..##..##..#","#.##..##..##..#","#.............#","#.##..##......#","#.##..##......#","#.............#","###############"];
 function weatherLine(ctx,top,S){
   const cap=GCAP[24],w=700,gi=6;
   const segs=[];
   if(S.windTop){segs.push(['wind'],['g',5]);}
+  else if(S.icon==0xF590){segs.push(['bm',SNOW,S.iconCol],['g',5]);}
+  else if(S.icon==0xF611){segs.push(['bm',STORM,S.iconCol],['g',5]);}
   else if(S.icon==0xF62F){segs.push(['bm',DROP,S.iconCol],['g',5]);}
   else if(S.icon==0xF4B7){segs.push(['bm',DROPS,S.iconCol],['g',5]);}
   else if(S.icon){segs.push(['ico',S.icon,S.iconCol],['g',3]);}
   segs.push(['t',S.text]);
-  if(S.cal){segs.push(['sep'],['bm',CAL,'#fff'],['g',4],['t',S.cal]);}
-  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?13:s[0]=='g'?s[1]:s[0]=='wind'?18:s[0]=='bm'?s[1][0].length:22;
+  if(S.cal){segs.push(['sep'],['bm',CAL,S.calCol||'#fff'],['g',5],['t',S.cal]);}
+  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?13:s[0]=='g'?s[1]:s[0]=='wind'?18:s[0]=='bm'?s[1][0].length:20;
   let total=segs.reduce((a,s)=>a+wid(s),0),x=Math.round((W-total)/2);
   for(const s of segs){const sw=wid(s);
     if(s[0]=='t')txt(ctx,s[1],{weight:w,cap,x,top});
     else if(s[0]=='sep')rect(ctx,x+6,top-1,1,cap+2,P_.dg);
-    else if(s[0]=='bm'){bits(ctx,s[1],x,top+cap-s[1].length+1,s[2]);}
-    else if(s[0]=='wind'){for(let j=0;j<15;j++)for(let i=0;i<18;i++)if(WIND[Math.floor(j/1.5)]&(1<<Math.floor(i/1.5)))px(ctx,x+i,top+j,S.iconCol);}
-    else if(s[0]=='ico')icon(ctx,s[1],{size:22,x:x+11,cy:top+cap/2,color:s[2]});
+    else if(s[0]=='bm'){bits(ctx,s[1],x,top+Math.round((cap-s[1].length)/2),s[2]);}
+    else if(s[0]=='wind'){for(let j=0;j<15;j++)for(let i=0;i<18;i++)if(WIND[Math.floor(j/1.5)]&(1<<Math.floor(i/1.5)))px(ctx,x+i,top+Math.round((cap-15)/2)+j,S.iconCol);}
+    else if(s[0]=='ico')icon(ctx,s[1],{size:19,x:x+10,cy:top+cap/2,color:s[2]});
     x+=sw;}
   return total;
 }
@@ -152,9 +172,9 @@ function bottomLine(ctx,top,S){
   const cap=GCAP[24],w=700;
   txt(ctx,'Wed 9',{weight:w,cap,x:3,top});
   const feet=feetBits(true),fw=feet[0].length,st=fmtSteps(S.steps??450),nw=tw(st,w,cap),sw=fw+3+nw;let x=Math.round((W-sw)/2);
-  bits(ctx,feet,x,top+cap-feet.length,'#00ff55');txt(ctx,st,{weight:w,cap,x:x+fw+3,top});
+  bits(ctx,feet,x,top+Math.round((cap-feet.length)/2),'#00ff55');txt(ctx,st,{weight:w,cap,x:x+fw+3,top});
   const sl=S.sleep??'9h33',moon=moonBits(14),tw2=tw(sl,w,cap);x=W-3-tw2;
-  txt(ctx,sl,{weight:w,cap,x,top});bits(ctx,moon,x-4-moon[0].length,top+cap-moon.length,'#aa55ff');
+  txt(ctx,sl,{weight:w,cap,x,top});bits(ctx,moon,x-4-moon[0].length,top+Math.round((cap-moon.length)/2),'#aa55ff');
 }
 
 function face(ctx,S){
@@ -245,21 +265,22 @@ const SC=[
  {title:'Snow tonight, then sleet (snowflake on the event row)',icon:0xF590,iconCol:'#fff',text:'Snow in 5h',steps:2300,sleep:'8h40',tshift:-12,
   cover:h=>h<3?60:95,kind:h=>h>=14?'mix':'snow',rain:h=>h>=5&&h<19?[.15,.25,.4,.55,.7,.75,.6,.5,.4,.3,.35,.3,.2,.15][h-5]:0,
   snowSpan:[5,14],prob:h=>h<4?10:h<5?20:h<19?[25,40,55,70,85,90,90,85,75,60,50,45,35,28][h-5]:15},
- {title:'Drizzle later, windy afternoon (5 Bft: yellow)',bft:5,icon:0xF62F,iconCol:'#55aaff',text:'Drizzle in 4h',cal:'in 3h',steps:450,sleep:'9h33',
+ {title:'Drizzle later, windy afternoon (5 Bft: yellow)',bft:5,icon:0xF62F,iconCol:'#55aaff',text:'Drizzle in 4h',cal:'3h',calCol:'#ff55ff',events:[{a:3,b:4,col:'#ff55ff',place:0}],steps:450,sleep:'9h33',
   cover:h=>h<1?30:h<3?60:90,rain:h=>h>=4&&h<10?[.15,.3,.35,.3,.2,.1][h-4]:0,windSpan:[1,9],prob:h=>h<2?10:h<4?10+(h-2)*25:h<10?[25,45,70,80,55,35][h-4]:Math.max(10,40-(h-9)*8)},
  {title:'Dry week, calm (sun rays on: the only face with them)',icon:null,text:'Dry for 7d',sun:1,steps:4520,sleep:'7h05',cover:h=>h>13&&h<17?45:5,rain:()=>0,prob:h=>h>12&&h<17?8:2},
  {title:'Gale (8 Bft: light red), storm tomorrow',bft:8,icon:0xF611,iconCol:'#ffff00',text:'Tomorrow',steps:12480,sleep:'6h50',
   cover:h=>h<5?25:h<9?50:85,rain:h=>h>=17?.5+.2*(h-17):0,windSpan:[-3,11],bolt:18,prob:h=>h<13?5:Math.min(85,5+(h-13)*16)},
  {title:'Morning fog, breezy evening (4 Bft)',bft:4,icon:0xF4B7,iconCol:'#55aaff',text:'Rain in 2d',steps:1080,sleep:'8h12',
   cover:h=>h<3?80:h<8?35:h>15?75:10,rain:()=>0,fogSpan:[-2,3],windSpan:[7,15],prob:h=>h<4?20:h<15?10:15},
- {title:'Raining now + calendar events',icon:0xF4B7,iconCol:'#55aaff',text:'Rain for 4h',cal:'in 2h',steps:3210,sleep:'9h33',
+ {title:'Raining now + calendar events',icon:0xF4B7,iconCol:'#55aaff',text:'Rain for 4h',cal:'2h',calCol:'#ffaa00',steps:3210,sleep:'9h33',
   cover:h=>h<5?95:h<12?60:30,rain:h=>h>=-3&&h<4?[.3,.45,.6,.55,.5,.4,.25][h+3]:0,prob:h=>h<2?90:h<4?70-(h-2)*20:h<6?20:6,
-  events:[{a:1.77,b:2.77,col:'#55aaff',place:0},{a:3.27,b:3.77,col:'#55aaff',place:0},{a:6.27,b:null,col:'#ffaa00',place:0},
+  events:[{a:1.77,b:2.77,col:'#ffaa00',place:0},{a:3.27,b:3.77,col:'#ffaa00',place:0},{a:6.27,b:null,col:'#55aaff',place:0},
           {a:19.77,b:21.27,col:'#ff55ff',place:1},{a:4.77,b:null,col:'#ff55ff',place:2}]},
  {title:'Dry week, gale tomorrow (no rain for 7 days)',bft:8,windTop:true,iconCol:'#ffaaaa',text:'8 Bft tomorrow',steps:640,sleep:'7h48',
   cover:h=>h<10?10:h<16?40:70,rain:()=>0,prob:()=>3,windSpan:[15,21.4]},
 ];
 Promise.all(['400 20px G','700 20px G'].map(f=>document.fonts.load(f))).then(()=>document.fonts.load('20px I','')).then(()=>{
+  makeShapes();
   const grid=document.getElementById('grid'),ones=document.getElementById('ones');
   for(const S of SC){const d=document.createElement('div');d.className='face';d.innerHTML=`<h2>${S.title}</h2>`;
     const c=document.createElement('canvas');c.width=W;c.height=H;d.appendChild(c);grid.appendChild(d);face(c.getContext('2d'),S);
