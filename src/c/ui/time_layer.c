@@ -326,7 +326,7 @@ static void prv_update_location_row(TimeLayer *tl) {
 		return;
 	GRect frame = layer_get_frame(tl->container);
 	int w = frame.size.w;
-#if defined(TL_INFO_LINES)
+#if defined(TL_TOP_LINE)
 	/* 4.1.0: the weather line replaces the city and condition icon. */
 	layer_set_hidden(text_layer_get_layer(tl->city_label), true);
 	layer_set_hidden(text_layer_get_layer(tl->cond_label), true);
@@ -606,11 +606,13 @@ static void prv_layout_step_label(TimeLayer *tl) {
 	text_layer_set_text_alignment(tl->step_k_label, GTextAlignmentCenter);
 }
 
+#if defined(TL_TOP_LINE)
+/* ---- 4.1.0: lines above and below the clock ----------------------------
+ * Emery: Gothic 24 Bold; its cap/digit ink sits at box rows +10..+23 (14
+ * rows), so boxes start 10 px above the wanted ink top. Round: only the
+ * line above, in Gothic 18 Bold where the city row was. Icons are pixel
+ * maps centred on the cap height. */
 #if defined(TL_INFO_LINES)
-/* ---- 4.1.0 (emery): lines above and below the clock --------------------
- * Gothic 24 Bold; its cap/digit ink sits at box rows +10..+23 (14 rows), so
- * boxes start 10 px above the wanted ink top. Icons are pixel maps centred
- * on the cap height. */
 #define TL_LINE_FONT FONT_KEY_GOTHIC_24_BOLD
 #define TL_LINE_INK_TOP 10
 #define TL_LINE_CAP 14
@@ -618,6 +620,14 @@ static void prv_layout_step_label(TimeLayer *tl) {
 #define TL_BOTTOM_INK_Y 72 /* block row of the lower line's ink */
 #define TL_CLOCK_INK_Y 23  /* block row of the clock's ink */
 #define TL_EDGE 3          /* date / sleep distance from the screen edges */
+#define TL_TOP_MARGIN 4    /* total side room the upper line keeps free */
+#else
+#define TL_LINE_FONT FONT_KEY_GOTHIC_18_BOLD
+#define TL_LINE_INK_TOP 7
+#define TL_LINE_CAP 11
+#define TL_TOP_INK_Y 5
+#define TL_TOP_MARGIN 120  /* the arcs curve in: about 140 px free */
+#endif
 #define TL_EVENT_AHEAD (12 * 3600) /* calendar part: events starting within 12 h */
 
 static int prv_line_w(const char *str) {
@@ -725,7 +735,7 @@ static void prv_draw_top_line(TimeLayer *tl, GContext *ctx, int w, GColor fg, GC
 	int main_w = (ic.bits ? ic.w + (text[0] ? ICON_GAP : 0) : 0) + tw;
 	int cal_w = rel[0] ? (ICON_CAL_W + ICON_GAP + prv_line_w(rel)) : 0;
 	int total = main_w + (main_w && cal_w ? SEP_W : 0) + cal_w;
-	if (total > w - 4 && main_w) { /* too wide: the weather wins */
+	if (total > w - TL_TOP_MARGIN && main_w) { /* too wide: the weather wins */
 		cal_w = 0;
 		total = main_w;
 	}
@@ -754,6 +764,7 @@ static void prv_draw_top_line(TimeLayer *tl, GContext *ctx, int w, GColor fg, GC
 	prv_line_text(ctx, rel, x, ink, prv_line_w(rel));
 }
 
+#if defined(TL_INFO_LINES)
 /* Date with the weekday abbreviated (%A -> %a) when the full one is too wide,
  * and "Wed 9" as the last resort. */
 static void prv_fit_date(TimeLayer *tl, struct tm *t, int avail, char *out, size_t n) {
@@ -824,6 +835,8 @@ static void prv_draw_bottom_line(TimeLayer *tl, GContext *ctx, int w, GColor fg)
 	prv_line_text(ctx, date, TL_EDGE, ink, prv_line_w(date));
 }
 
+#endif /* TL_INFO_LINES */
+
 static void prv_info_update_proc(Layer *layer, GContext *ctx) {
 	TimeLayer *tl = *(TimeLayer **)layer_get_data(layer);
 	if (!tl)
@@ -832,9 +845,11 @@ static void prv_info_update_proc(Layer *layer, GContext *ctx) {
 	GColor fg = tl->light_theme ? GColorBlack : GColorWhite;
 	GColor sep = tl->light_theme ? GColorLightGray : GColorDarkGray;
 	prv_draw_top_line(tl, ctx, w, fg, sep);
+#if defined(TL_INFO_LINES)
 	prv_draw_bottom_line(tl, ctx, w, fg);
+#endif
 }
-#endif /* TL_INFO_LINES */
+#endif /* TL_TOP_LINE */
 
 TimeLayer *time_layer_create(GRect frame) {
 	TimeLayer *tl = malloc(sizeof(TimeLayer));
@@ -963,9 +978,11 @@ TimeLayer *time_layer_create(GRect frame) {
 	layer_set_hidden(tl->date_alarm_layer, true);
 	layer_add_child(tl->container, tl->date_alarm_layer);
 
+#if defined(TL_TOP_LINE)
+	/* 4.1.0: date, steps and city move into the drawn lines (round: city). */
 #if defined(TL_INFO_LINES)
-	/* 4.1.0: date, steps and city move into the two drawn lines. */
 	layer_set_hidden(text_layer_get_layer(tl->date_label), true);
+#endif
 	layer_set_hidden(text_layer_get_layer(tl->city_label), true);
 	layer_set_hidden(text_layer_get_layer(tl->cond_label), true);
 	tl->info_layer = layer_create_with_data(GRect(0, 0, w, frame.size.h), sizeof(TimeLayer *));
@@ -1116,12 +1133,14 @@ void time_layer_update(TimeLayer *layer, struct tm *tick_time,
 	layer_set_hidden(text_layer_get_layer(layer->date_label), layer->alarm_date != NULL);
 	layer_set_hidden(layer->date_alarm_layer, layer->alarm_date == NULL);
 	layer_mark_dirty(layer->date_alarm_layer);
+#if defined(TL_TOP_LINE)
 #if defined(TL_INFO_LINES)
 	/* 4.1.0: the drawn lines replace the date row (and the alarm on it). */
 	layer_set_hidden(text_layer_get_layer(layer->date_label), true);
 	layer_set_hidden(layer->date_alarm_layer, true);
 	layer_set_hidden(text_layer_get_layer(layer->step_label), true);
 	layer_set_hidden(text_layer_get_layer(layer->step_k_label), true);
+#endif
 #if defined(DEMO_SCENARIO)
 	s_demo_now = now;
 #endif

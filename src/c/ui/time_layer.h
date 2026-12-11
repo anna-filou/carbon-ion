@@ -41,8 +41,13 @@
  * chart (73..172). Ink rows inside the block: line 3..16, clock 23..65,
  * line 72..85 (as tools/mockup/weather-line.html). */
 #define TL_INFO_LINES 1
+#define TL_TOP_LINE 1
 #define TL_TIME_BLOCK_H 99
 #else
+#if defined(PBL_ROUND)
+/* 4.1.0: the weather line replaces the city row (Gothic 18 Bold). */
+#define TL_TOP_LINE 1
+#endif
 #define TL_TIME_BLOCK_H ((TL_SMALL_H - TL_TIME_PAD - 1) + TL_TIME_H + (TL_SMALL_H - 1))
 #endif
 

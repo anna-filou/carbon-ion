@@ -31,6 +31,12 @@ Changes since 4.0.0. The version number is not bumped yet.
 - No dark reds on the dark theme: the missing-data line, battery markers at 5 and 0 %, the needle on other models and red calendar markers now use Sunset Orange or Melon.
 - The phone alarm marker is no longer shown on Pebble Time 2.
 
+## Watchface (Pebble Round 2)
+
+- The weather line replaces the city and condition icon above the clock. The calendar part is left out when the line would run into the curved strips.
+- Hours with both snow and strong wind show the wind, as on Pebble Time 2.
+- The rest of the round face is unchanged.
+
 ## Android / phone
 
 - Calendar events come from the Pebble app's calendar source (plugin `calendar/event`). On older Pebble apps no events are shown. The ICS URL option was removed. See `docs/ics-calendar.md` for how it worked and how to restore it.
