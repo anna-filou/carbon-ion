@@ -27,6 +27,7 @@ Changes since 4.0.0. The version number is not bumped yet.
 - Light from sunrise to sunset, dark at night. Dark when there is no weather data.
 
 **Other**
+- Day/night bar: noon is a yellow sun with rays, midnight a crescent moon. New setting **Moon at midnight**: Crescent (default) or Current moon phase.
 - Range labels show hours ahead and past: 12h·2h, 18h·2h, 24h·3h, 36h·5h, 48h·6h.
 - Quiet Time icon: outlined speaker with an X.
 - No dark reds on the dark theme: the missing-data line, battery markers at 5 and 0 %, the needle on other models and red calendar markers now use Sunset Orange or Melon.
@@ -35,7 +36,8 @@ Changes since 4.0.0. The version number is not bumped yet.
 ## Watchface (Pebble Round 2)
 
 - The weather line replaces the city and condition icon above the clock. When it would run into the curved strips, the word goes first ("[snow] in 6h", "[bolt] for 1h"), then the calendar part.
-- Sleep sits left of the clock and steps right of it, each as an icon above the number. The Bluetooth and Quiet Time badges take the left side when they show, hiding sleep.
+- Steps sit left of the clock and sleep right of it, each as an icon above the number. The Bluetooth and Quiet Time badges take the left side when they show, hiding steps.
+- The bottom chart matches Pebble Time 2: no fill, Sunset Orange temperature line, dashed feels-like line, chance of precipitation as a line over a fill, night hatch, hour labels every 3 h (upright, along the outer edge), dimmed past. The top strips get the night hatch and dimmed past too.
 - Hours with both snow and strong wind show the wind, as on Pebble Time 2.
 - The rest of the round face is unchanged.
 
@@ -48,7 +50,7 @@ Changes since 4.0.0. The version number is not bumped yet.
 
 ## Technical
 
-- New AppMessage keys 10098–10105 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3).
+- New AppMessage keys 10098–10106 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3, SETTING_MOON_PHASE).
 - WEATHER_OUTLOOK is 12 bytes: type, kind, bft, days, start (u32 LE), end (u32 LE).
 - Weather persist version 8.
 - Manifest permissions: Location, Calendar, Internet (weather provider domains).

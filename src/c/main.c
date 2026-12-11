@@ -139,7 +139,7 @@ static TempLayer *s_temp_layer;
 #if defined(PBL_ROUND)
 static Layer *s_arc_layer;
 #endif
-#if defined(PBL_PLATFORM_EMERY)
+#if defined(PBL_PLATFORM_EMERY) || defined(PBL_ROUND)
 /* 4.1.0: night hatch behind the strips, past dimmed over them. */
 static Layer *s_night_layer;
 static Layer *s_dim_layer;
@@ -1278,6 +1278,15 @@ static void prv_window_load(Window *window) {
 	s_arc_layer = layer_create(bounds);
 	layer_set_update_proc(s_arc_layer, prv_arc_update_proc);
 	layer_insert_below_sibling(s_arc_layer, time_layer_get_layer(s_time_layer));
+	/* 4.1.0: night hatch and dimmed past on the top strips' source rows,
+	 * before the warp. */
+	s_night_layer = layer_create(GRect(ARC_SRC_X, ARC_SRC_Y + DAYLIGHT_H, ARC_SRC_W,
+	                                   GRAPH_LAYERS_H_BASE - DAYLIGHT_H));
+	layer_set_update_proc(s_night_layer, prv_night_update_proc);
+	layer_insert_above_sibling(s_night_layer, daylight_layer_get_layer(s_daylight_layer));
+	s_dim_layer = layer_create(GRect(ARC_SRC_X, ARC_SRC_Y, ARC_SRC_W, GRAPH_LAYERS_H_BASE));
+	layer_set_update_proc(s_dim_layer, prv_dim_update_proc);
+	layer_insert_below_sibling(s_dim_layer, s_arc_layer);
 #else
 	layer_add_child(root, temp_layer_get_layer(s_temp_layer));
 #endif
@@ -1330,6 +1339,9 @@ static void prv_window_unload(Window *window) {
 	precip_layer_destroy(s_precip_layer);
 	event_layer_destroy(s_event_layer);
 #if defined(PBL_ROUND)
+	layer_destroy(s_night_layer);
+	layer_destroy(s_dim_layer);
+	s_night_layer = s_dim_layer = NULL;
 	layer_destroy(s_arc_layer);
 	s_arc_layer = NULL;
 	arc_deinit();

@@ -31,7 +31,7 @@ void temp_layer_set_current_hour(TempLayer *layer, uint8_t current_hour,
 /* 4.1.0: chance of precipitation per hour (same indexing as hourly, may be
  * NULL) and sunrise/sunset in minutes after midnight (-1 = unknown). */
 void temp_layer_set_sky(TempLayer *layer, const uint8_t *prob, int rise_min, int set_min);
-#if defined(PBL_PLATFORM_EMERY)
+#if defined(PBL_PLATFORM_EMERY) || defined(PBL_ROUND)
 void temp_layer_draw_night(TempLayer *tl, Layer *layer, GContext *ctx, int y0, int y1);
 /* Dim the part of `layer` left of the now line by one palette step. */
 void temp_layer_dim_past(Layer *layer, GContext *ctx);

@@ -275,18 +275,57 @@ static void prv_draw_track(const DrawCtx *d, const DayMarks *dm) {
 	}
 }
 
-/* Solar noon dots + midnight moon phases. */
+/* 4.1.0: noon is a small yellow sun with 8 rays (11 x 11), so day and
+ * night are easy to tell apart. */
+static void prv_draw_sun(const DrawCtx *d, int cx) {
+	GContext *ctx = d->ctx;
+	GlyphXf t = prv_xf(d, cx, d->line_y);
+	GColor bg = d->is_light ? GColorWhite : GColorBlack;
+#if defined(PBL_COLOR)
+	GColor c = d->is_light ? GColorChromeYellow : GColorYellow;
+#else
+	GColor c = d->is_light ? GColorBlack : GColorWhite;
+#endif
+	gx_fill_rect(ctx, &t, GRect(-5, -1, 11, 3), bg); /* clear the track under the rays */
+	gx_fill_circle(ctx, &t, 0, 0, 2, c);
+	gx_line(ctx, &t, 0, -5, 0, -4, c);
+	gx_line(ctx, &t, 0, 4, 0, 5, c);
+	gx_line(ctx, &t, -5, 0, -4, 0, c);
+	gx_line(ctx, &t, 4, 0, 5, 0, c);
+	gx_line(ctx, &t, -4, -4, -3, -3, c);
+	gx_line(ctx, &t, 3, 3, 4, 4, c);
+	gx_line(ctx, &t, 4, -4, 3, -3, c);
+	gx_line(ctx, &t, -3, 3, -4, 4, c);
+}
+
+/* 4.1.0: midnight crescent (default) - a disc with a bite out of its right
+ * side, whatever the real phase. */
+static void prv_draw_crescent(const DrawCtx *d, int cx) {
+	GContext *ctx = d->ctx;
+	GlyphXf t = prv_xf(d, cx, d->line_y);
+	GColor bg = d->is_light ? GColorWhite : GColorBlack;
+	GColor fg = d->is_light ? GColorBlack : GColorWhite;
+	gx_fill_circle(ctx, &t, 0, 0, 5, bg);
+	gx_fill_circle(ctx, &t, 0, 0, 4, fg);
+	gx_fill_circle(ctx, &t, 3, -2, 4, bg);
+}
+
+/* Solar noon suns + midnight moons. */
 static void prv_draw_noon_moon(const DrawCtx *d, const DayMarks *dm) {
 	for (int i = 0; i < DAY_SPAN; i++) {
 		long noon_diff = dm->noon[i];
 		int x_noon = prv_dx(d, noon_diff);
 		if (prv_x_visible(d, x_noon))
-			prv_draw_col_marker(d, x_noon, 4);
+			prv_draw_sun(d, x_noon);
 
 		long midn_diff = dm->midn[i];
 		int x_midn = prv_dx(d, midn_diff);
-		if (prv_x_visible(d, x_midn))
-			prv_draw_col_marker(d, x_midn, prv_moon_phase_at(d->now_sec + midn_diff));
+		if (prv_x_visible(d, x_midn)) {
+			if (settings_get()->moon_phase)
+				prv_draw_col_marker(d, x_midn, prv_moon_phase_at(d->now_sec + midn_diff));
+			else
+				prv_draw_crescent(d, x_midn);
+		}
 	}
 }
 

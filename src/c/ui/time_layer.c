@@ -870,7 +870,7 @@ static void prv_draw_bottom_line(TimeLayer *tl, GContext *ctx, int w, GColor fg)
 #endif /* TL_INFO_LINES */
 
 #if defined(TL_SIDE_STACKS)
-/* 4.1.0 (round): sleep left of the clock, steps right of it; icon above
+/* 4.1.0 (round): steps left of the clock, sleep right of it; icon above
  * the number, both centred in the flank and on the clock's ink. */
 static void prv_side_stack(GContext *ctx, const char *const *bits, int iw, int ih, GColor ic,
                            const char *str, int cx) {
@@ -888,10 +888,10 @@ static void prv_draw_sides(TimeLayer *tl, GContext *ctx, int w, GColor fg) {
 	prv_time_origin(tl, fonts_get_system_font(TL_TIME_FONT_KEY), w, &box_right);
 	int box_left = w - box_right;
 	graphics_context_set_text_color(ctx, fg);
-	/* The BT / Quiet Time badges use the left flank: they win over sleep. */
+	/* The BT / Quiet Time badges use the left flank: they win over steps. */
 	bool status = (tl->show_bt_alert && !tl->bt_connected) ||
 	              (tl->show_silent_mode && tl->quiet_mode);
-	if (!st->sleep_off && tl->sleep_sec > 0 && !status) {
+	if (!st->sleep_off && tl->sleep_sec > 0) {
 		char sl[12];
 		outlook_sleep(sl, sizeof(sl), tl->sleep_sec);
 #if defined(PBL_COLOR)
@@ -900,9 +900,9 @@ static void prv_draw_sides(TimeLayer *tl, GContext *ctx, int w, GColor fg) {
 		GColor mc = fg;
 #endif
 		prv_side_stack(ctx, s_icon_moon, ICON_MOON_W, ICON_MOON_H, mc, sl,
-		               (TL_SIDE_EDGE + box_left) / 2);
+		               (box_right + w - TL_SIDE_EDGE) / 2);
 	}
-	if (st->show_step_count) {
+	if (st->show_step_count && !status) {
 		char sb[12];
 		outlook_steps(sb, sizeof(sb), tl->steps_raw);
 #if defined(PBL_COLOR)
@@ -911,7 +911,7 @@ static void prv_draw_sides(TimeLayer *tl, GContext *ctx, int w, GColor fg) {
 		GColor fc = fg;
 #endif
 		prv_side_stack(ctx, s_icon_feet, ICON_FEET_W, ICON_FEET_H, fc, sb,
-		               (box_right + w - TL_SIDE_EDGE) / 2);
+		               (TL_SIDE_EDGE + box_left) / 2);
 	}
 }
 #endif
@@ -1105,7 +1105,7 @@ void time_layer_set_status(TimeLayer *layer, bool bt_connected, bool quiet_time)
 		layer->quiet_mode = quiet_time;
 		layer_mark_dirty(layer->status_layer);
 		if (layer->info_layer)
-			layer_mark_dirty(layer->info_layer); /* round: sleep yields to badges */
+			layer_mark_dirty(layer->info_layer); /* round: steps yield to badges */
 	}
 }
 

@@ -157,6 +157,7 @@ typedef enum {
 #define KEY_SETTING_PHONE_ALARM MESSAGE_KEY_SETTING_PHONE_ALARM /* 3.3.0: show the phone alarm on the date line */
 #define KEY_SETTING_FEELS_LIKE MESSAGE_KEY_SETTING_FEELS_LIKE /* 4.0.0: show the feels-like line (1 = on, default) */
 #define KEY_SETTING_SHOW_HOURS MESSAGE_KEY_SETTING_SHOW_HOURS /* 4.1.0: hour labels under the chart (1 = on, default) */
+#define KEY_SETTING_MOON_PHASE MESSAGE_KEY_SETTING_MOON_PHASE /* 4.1.0: 1 = moon phase at midnight, 0 = crescent (default) */
 #define KEY_SETTING_SHOW_SLEEP MESSAGE_KEY_SETTING_SHOW_SLEEP /* 4.1.0: last night's sleep under the clock (1 = on, default) */
 #define THEME_VALUE_AUTO 2 /* 4.1.0: SETTING_LIGHT_THEME 0 dark, 1 light, 2 auto (light from sunrise to sunset) */
 #define KEY_SETTING_EVENT_FLAGS MESSAGE_KEY_SETTING_EVENT_FLAGS /* 2.9.3: EVENT_HIDE_* mask */
@@ -235,6 +236,8 @@ typedef struct {
 	                                      * then follows the sun (runtime, see main.c) */
 	uint8_t hours_off;                   /* 4.1.0: 1 hides the hour labels under the chart */
 	uint8_t sleep_off;                   /* 4.1.0: 1 hides the sleep time under the clock */
+	uint8_t moon_phase;                  /* 4.1.0: 1 draws the real moon phase at midnight;
+	                                      * 0 (default) a crescent */
 } Settings;
 
 /* 2.8.0: false when the weather provider has no low/mid/high cloud layers;

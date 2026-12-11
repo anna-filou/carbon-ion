@@ -39,6 +39,13 @@ struct TempLayer {
 	uint8_t prob[MAX_GRAPH_HOURS + 1];
 	int ppy[MAX_GRAPH_HOURS + 1];
 	int16_t rise_min, set_min; /* minutes after local midnight; -1 = unknown */
+#if defined(PBL_ROUND)
+	/* 4.1.0: hour labels, drawn upright after the arc warp */
+	int16_t hl_x[24];
+	uint8_t hl_hr[24];
+	uint8_t hl_n;
+	int16_t hl_y; /* source row of the labels' centre */
+#endif
 };
 
 static char curr_buf[10], high_buf[8], low_buf[8];
@@ -187,7 +194,7 @@ static void prv_draw_labels(GContext *ctx, int lh, int graph_x, int graph_w, int
 #endif
 
 
-#if defined(PBL_PLATFORM_EMERY)
+#if defined(PBL_PLATFORM_EMERY) || defined(PBL_ROUND)
 /* 4.1.0 meteogram (emery): no infill. Chance of precipitation as a line
  * over a solid fill, night cross-hatch, temperature and dashed feels-like
  * lines, hour labels every 3 h, a 1 px now line, the past one palette step
@@ -330,6 +337,10 @@ static void prv_draw_chart_emery(Layer *layer, GContext *ctx, TempLayer *tl, int
 		prv_vrun(ctx, x_now, TC_TOP, th - 1, 1, fg);
 
 	/* Hour ticks on clock hours, labels every 3 h. */
+#if defined(PBL_ROUND)
+	tl->hl_n = 0;
+	tl->hl_y = (int16_t)(org.y + th + 6);
+#endif
 	if (hours_on) {
 		GFont hf = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
 		int first = -(now_min % 60); /* minutes to the hour at or before now */
@@ -339,7 +350,22 @@ static void prv_draw_chart_emery(Layer *layer, GContext *ctx, TempLayer *tl, int
 			if (x < graph_x || x >= bounds.size.w)
 				continue;
 			int hr = ((now_min + dm) / 60 % 24 + 24) % 24;
+#if defined(PBL_ROUND)
+			/* No temperature labels in the band; labels drawn after the warp. */
+			bool lbl = hr % 3 == 0 && x > 6 && x < bounds.size.w - 6;
+			if (!lbl) {
+				prv_vrun(ctx, x, th + 1, th + 1, 2, c_hour);
+				continue;
+			}
+			if (tl->hl_n < 24) {
+				tl->hl_x[tl->hl_n] = (int16_t)(org.x + x);
+				tl->hl_hr[tl->hl_n] = (uint8_t)hr;
+				tl->hl_n++;
+			}
+			continue;
+#else
 			bool lbl = hr % 3 == 0 && x > TC_LBL_W + 3 && x < bounds.size.w - 6;
+#endif
 			if (!lbl) {
 				prv_vrun(ctx, x, th + 1, th + 1, 2, c_hour);
 				continue;
@@ -355,6 +381,9 @@ static void prv_draw_chart_emery(Layer *layer, GContext *ctx, TempLayer *tl, int
 	if (x_now > 0)
 		prv_dim_rect(ctx, org.x, org.x + x_now, org.y, org.y + lh, is_light);
 
+#if defined(PBL_ROUND)
+	return; /* low / current / high are drawn upright inside the arc */
+#endif
 	GFont f18 = fonts_get_system_font(FONT_KEY_GOTHIC_18);
 	GFont f18b = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
 	graphics_context_set_text_color(ctx, fg);
@@ -464,7 +493,7 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
 	int t_range = t_max - t_min;
 	if (t_range < 1)
 		t_range = 1;
-#if defined(PBL_PLATFORM_EMERY)
+#if defined(PBL_PLATFORM_EMERY) || defined(PBL_ROUND)
 	(void)zone_h;
 	(void)font_sm;
 	(void)font_md;
@@ -630,6 +659,9 @@ TempLayer *temp_layer_create(GRect frame) {
 	memset(tl->prob, 0, sizeof(tl->prob));
 	tl->rise_min = -1;
 	tl->set_min = -1;
+#if defined(PBL_ROUND)
+	tl->hl_n = 0;
+#endif
 
 	tl->layer = layer_create_with_data(frame, sizeof(TempLayer *));
 	*(TempLayer **)layer_get_data(tl->layer) = tl;
@@ -719,6 +751,19 @@ void temp_layer_draw_labels_mapped(TempLayer *tl, GContext *ctx,
 	                   GTextOverflowModeFill, GTextAlignmentLeft, NULL);
 	graphics_draw_text(ctx, high_buf, font_sm, GRect(x0 + cl.w + gap + cc.w + gap, base - 16, ch.w + 2, 22),
 	                   GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+
+	/* 4.1.0: hour labels every 3 h, upright, centred on their mapped spot
+	 * in the band's outer strip. */
+	GFont hf = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+	graphics_context_set_text_color(ctx, light ? GColorDarkGray : GColorLightGray);
+	for (int i = 0; i < tl->hl_n; i++) {
+		GPoint c = map(tl->hl_x[i], tl->hl_y);
+		char hb[4];
+		snprintf(hb, sizeof(hb), "%d", tl->hl_hr[i]);
+		/* Gothic 14 Bold digits: ink rows +5..+14 of the box. */
+		graphics_draw_text(ctx, hb, hf, GRect(c.x - 12, c.y - 10, 24, 16),
+		                   GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+	}
 }
 #endif
 
@@ -734,7 +779,7 @@ void temp_layer_set_sky(TempLayer *layer, const uint8_t *prob, int rise_min, int
 	layer_mark_dirty(layer->layer);
 }
 
-#if defined(PBL_PLATFORM_EMERY)
+#if defined(PBL_PLATFORM_EMERY) || defined(PBL_ROUND)
 /* 4.1.0: night hatch over the upper strips (layer coords rows y0..y1),
  * same pattern and time mapping as the meteogram. */
 void temp_layer_draw_night(TempLayer *tl, Layer *layer, GContext *ctx, int y0, int y1) {

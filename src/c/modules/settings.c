@@ -58,6 +58,7 @@ static const Settings s_defaults = {
     .theme_auto = 0,
     .hours_off = 0,  /* 4.1.0: hour labels shown */
     .sleep_off = 0,  /* 4.1.0: sleep shown */
+    .moon_phase = 0, /* 4.1.0: crescent */
 };
 
 /* 2.9.3: event_hide is appended right where the 2.9.2 struct ended (no tail
@@ -129,6 +130,8 @@ void settings_init(void) {
 		s_settings.hours_off = 0;
 	if (s_settings.sleep_off > 1)
 		s_settings.sleep_off = 0;
+	if (s_settings.moon_phase > 1)
+		s_settings.moon_phase = 0;
 	if (s_settings.rain_height > RAIN_HEIGHT_AMOUNT_COLOR)
 		s_settings.rain_height = RAIN_HEIGHT_PROBABILITY;
 }
@@ -492,6 +495,10 @@ void settings_apply_from_message(DictionaryIterator *iter) {
 	t = dict_find(iter, KEY_SETTING_SHOW_HOURS); /* 4.1.0 */
 	if (t)
 		s_settings.hours_off = settings_tuple_int(t) == 0 ? 1 : 0;
+
+	t = dict_find(iter, KEY_SETTING_MOON_PHASE); /* 4.1.0 */
+	if (t)
+		s_settings.moon_phase = settings_tuple_int(t) ? 1 : 0;
 
 	t = dict_find(iter, KEY_SETTING_SHOW_SLEEP); /* 4.1.0 */
 	if (t)

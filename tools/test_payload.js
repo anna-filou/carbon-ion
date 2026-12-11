@@ -119,7 +119,7 @@ check('Fog and wind still refetch (phone-side)', [settings.weatherSettingsChange
 var capsT = require('../src/pkjs/weather/caps.js');
 check('Tornado toggle shown only for providers reporting WMO 19/99', Object.keys(capsT).filter(function (k) { return capsT[k].tornado; }).sort(), ['geosphere', 'openmeteo', 'owm']);
 var setSrc = require('fs').readFileSync(__dirname + '/../src/c/modules/settings.h', 'utf8');
-check('Settings struct: event_hide, rain_height, cloud_thick, leading_zero, phone_alarm_off, feels_like_off, theme_auto, hours_off, sleep_off appended last (upgrade keeps defaults 0)', /uint8_t event_hide;[^\n]*\n\tuint8_t rain_height;[^\n]*\n\tuint8_t cloud_thick;[^\n]*\n[^\n]*\n\tuint8_t leading_zero;[^\n]*\n[^\n]*\n\tuint8_t phone_alarm_off;[^\n]*\n[^\n]*\n\tuint8_t feels_like_off;[^\n]*\n[^\n]*\n\tuint8_t theme_auto;[^\n]*\n[^\n]*\n\tuint8_t hours_off;[^\n]*\n\tuint8_t sleep_off;[^\n]*\n\} Settings;/.test(setSrc), true);
+check('Settings struct: event_hide, rain_height, cloud_thick, leading_zero, phone_alarm_off, feels_like_off, theme_auto, hours_off, sleep_off, moon_phase appended last (upgrade keeps defaults 0)', /uint8_t event_hide;[^\n]*\n\tuint8_t rain_height;[^\n]*\n\tuint8_t cloud_thick;[^\n]*\n[^\n]*\n\tuint8_t leading_zero;[^\n]*\n[^\n]*\n\tuint8_t phone_alarm_off;[^\n]*\n[^\n]*\n\tuint8_t feels_like_off;[^\n]*\n[^\n]*\n\tuint8_t theme_auto;[^\n]*\n[^\n]*\n\tuint8_t hours_off;[^\n]*\n\tuint8_t sleep_off;[^\n]*\n\tuint8_t moon_phase;[^\n]*\n[^\n]*\n\} Settings;/.test(setSrc), true);
 /* ---- 4.0.0: optional feels-like line ---- */
 (function () {
 	var fs = require('fs');

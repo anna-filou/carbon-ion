@@ -489,6 +489,8 @@ function buildSettingsDict(rawSettings) {
 	/* 4.1.0: hour labels under the chart and sleep on the date line (default on). */
 	dict['SETTING_SHOW_HOURS'] = extractBool(rawSettings['SETTING_SHOW_HOURS']) === 0 ? 0 : 1;
 	dict['SETTING_SHOW_SLEEP'] = extractBool(rawSettings['SETTING_SHOW_SLEEP']) === 0 ? 0 : 1;
+	/* 4.1.0: midnight marker: 1 = real moon phase, 0 = crescent (default). */
+	dict['SETTING_MOON_PHASE'] = extractInt(rawSettings['SETTING_MOON_PHASE']) === 1 ? 1 : 0;
 
 	var weatherEventDisp = extractInt(rawSettings['SETTING_WEATHER_EVENT_DISPLAY']);
 	if (isNaN(weatherEventDisp)) weatherEventDisp = 0;

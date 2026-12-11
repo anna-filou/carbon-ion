@@ -581,6 +581,23 @@ module.exports = [
 			},
 			{
 				"type": "select",
+				"messageKey": "SETTING_MOON_PHASE",
+				"label": "Moon at midnight",
+				"description": "The marker on the day/night bar at midnight. Crescent is easier to tell apart from the sun.",
+				"defaultValue": 0,
+				"options": [
+					{
+						"label": "Crescent",
+						"value": 0
+					},
+					{
+						"label": "Current moon phase",
+						"value": 1
+					}
+				]
+			},
+			{
+				"type": "select",
 				"messageKey": "SETTING_NEEDLE_MODE",
 				"label": "Now line",
 				"defaultValue": 0,
