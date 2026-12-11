@@ -627,6 +627,10 @@ static void prv_layout_step_label(TimeLayer *tl) {
 #define TL_LINE_CAP 11
 #define TL_TOP_INK_Y 5
 #define TL_TOP_MARGIN 120  /* the arcs curve in: about 140 px free */
+#define TL_CLOCK_INK_Y (TL_SMALL_H - 1)  /* time box at 7, ink 14 below it */
+#define TL_CLOCK_INK_H 43
+#define TL_SIDE_EDGE 6     /* the bezel at the clock's rows */
+#define TL_SIDE_STACKS 1
 #endif
 #define TL_EVENT_AHEAD (12 * 3600) /* calendar part: events starting within 12 h */
 
@@ -731,14 +735,42 @@ static void prv_draw_top_line(TimeLayer *tl, GContext *ctx, int w, GColor fg, GC
 	}
 
 	enum { ICON_GAP = 5, SEP_W = 13 };
-	int tw = prv_line_w(text);
-	int main_w = (ic.bits ? ic.w + (text[0] ? ICON_GAP : 0) : 0) + tw;
-	int cal_w = rel[0] ? (ICON_CAL_W + ICON_GAP + prv_line_w(rel)) : 0;
-	int total = main_w + (main_w && cal_w ? SEP_W : 0) + cal_w;
-	if (total > w - TL_TOP_MARGIN && main_w) { /* too wide: the weather wins */
-		cal_w = 0;
-		total = main_w;
+	/* Compact form: the icon says the kind, so "Snow in 6h" -> [snow] "in 6h". */
+	char compact[40];
+	compact[0] = '\0';
+	if (shown == OL_PRECIP_NOW && ic.bits) {
+		const char *sp = strchr(text, ' ');
+		if (tl->outlook.kind != OL_STORM && sp)
+			snprintf(compact, sizeof(compact), "%s", sp + 1);
+		else
+			snprintf(compact, sizeof(compact), "%s", text);
+		if (compact[0] >= 'A' && compact[0] <= 'Z')
+			compact[0] = (char)(compact[0] - 'A' + 'a');
 	}
+	int avail = w - TL_TOP_MARGIN;
+	int cal_w = rel[0] ? (ICON_CAL_W + ICON_GAP + prv_line_w(rel)) : 0;
+	int icon_w = ic.bits ? ic.w + ICON_GAP : 0;
+	int full_w = (ic.bits ? ic.w + (text[0] ? ICON_GAP : 0) : 0) + prv_line_w(text);
+	int comp_w = compact[0] ? icon_w + prv_line_w(compact) : full_w;
+	/* Try: full + calendar, compact + calendar, full, compact. */
+	int main_w = full_w;
+	int total = main_w + (main_w && cal_w ? SEP_W : 0) + cal_w;
+	if (total > avail && main_w) {
+		int ct = comp_w + (cal_w ? SEP_W : 0) + cal_w;
+		if (compact[0] && cal_w && ct <= avail) {
+			strcpy(text, compact);
+			main_w = comp_w;
+			total = ct;
+		} else {
+			cal_w = 0;
+			total = main_w;
+			if (total > avail && compact[0]) {
+				strcpy(text, compact);
+				main_w = total = comp_w;
+			}
+		}
+	}
+	int tw = prv_line_w(text);
 	if (total <= 0)
 		return;
 	int x = (w - total) / 2;
@@ -837,6 +869,53 @@ static void prv_draw_bottom_line(TimeLayer *tl, GContext *ctx, int w, GColor fg)
 
 #endif /* TL_INFO_LINES */
 
+#if defined(TL_SIDE_STACKS)
+/* 4.1.0 (round): sleep left of the clock, steps right of it; icon above
+ * the number, both centred in the flank and on the clock's ink. */
+static void prv_side_stack(GContext *ctx, const char *const *bits, int iw, int ih, GColor ic,
+                           const char *str, int cx) {
+	enum { GAP = 3 };
+	int tw = prv_line_w(str);
+	int top = TL_CLOCK_INK_Y + (TL_CLOCK_INK_H - (ih + GAP + TL_LINE_CAP)) / 2;
+	graphics_context_set_fill_color(ctx, ic);
+	prv_draw_bits(ctx, bits, iw, ih, cx - iw / 2, top);
+	prv_line_text(ctx, str, cx - tw / 2, top + ih + GAP, tw);
+}
+
+static void prv_draw_sides(TimeLayer *tl, GContext *ctx, int w, GColor fg) {
+	const Settings *st = settings_get();
+	int box_right;
+	prv_time_origin(tl, fonts_get_system_font(TL_TIME_FONT_KEY), w, &box_right);
+	int box_left = w - box_right;
+	graphics_context_set_text_color(ctx, fg);
+	/* The BT / Quiet Time badges use the left flank: they win over sleep. */
+	bool status = (tl->show_bt_alert && !tl->bt_connected) ||
+	              (tl->show_silent_mode && tl->quiet_mode);
+	if (!st->sleep_off && tl->sleep_sec > 0 && !status) {
+		char sl[12];
+		outlook_sleep(sl, sizeof(sl), tl->sleep_sec);
+#if defined(PBL_COLOR)
+		GColor mc = tl->light_theme ? GColorVividViolet : GColorLavenderIndigo;
+#else
+		GColor mc = fg;
+#endif
+		prv_side_stack(ctx, s_icon_moon, ICON_MOON_W, ICON_MOON_H, mc, sl,
+		               (TL_SIDE_EDGE + box_left) / 2);
+	}
+	if (st->show_step_count) {
+		char sb[12];
+		outlook_steps(sb, sizeof(sb), tl->steps_raw);
+#if defined(PBL_COLOR)
+		GColor fc = tl->light_theme ? GColorIslamicGreen : GColorMalachite;
+#else
+		GColor fc = fg;
+#endif
+		prv_side_stack(ctx, s_icon_feet, ICON_FEET_W, ICON_FEET_H, fc, sb,
+		               (box_right + w - TL_SIDE_EDGE) / 2);
+	}
+}
+#endif
+
 static void prv_info_update_proc(Layer *layer, GContext *ctx) {
 	TimeLayer *tl = *(TimeLayer **)layer_get_data(layer);
 	if (!tl)
@@ -847,6 +926,9 @@ static void prv_info_update_proc(Layer *layer, GContext *ctx) {
 	prv_draw_top_line(tl, ctx, w, fg, sep);
 #if defined(TL_INFO_LINES)
 	prv_draw_bottom_line(tl, ctx, w, fg);
+#endif
+#if defined(TL_SIDE_STACKS)
+	prv_draw_sides(tl, ctx, w, fg);
 #endif
 }
 #endif /* TL_TOP_LINE */
@@ -1022,6 +1104,8 @@ void time_layer_set_status(TimeLayer *layer, bool bt_connected, bool quiet_time)
 		layer->bt_connected = bt_connected;
 		layer->quiet_mode = quiet_time;
 		layer_mark_dirty(layer->status_layer);
+		if (layer->info_layer)
+			layer_mark_dirty(layer->info_layer); /* round: sleep yields to badges */
 	}
 }
 
@@ -1062,6 +1146,8 @@ void time_layer_update(TimeLayer *layer, struct tm *tick_time,
 	layer->show_bt_alert = settings->show_bt_alert;
 	layer->show_silent_mode = settings->show_silent_mode;
 	layer_mark_dirty(layer->status_layer);
+	if (layer->info_layer)
+		layer_mark_dirty(layer->info_layer);
 	prv_update_location_row(layer);
 	layer->time_color = text_color;
 	text_layer_set_text_color(layer->date_label, text_color);
@@ -1138,6 +1224,8 @@ void time_layer_update(TimeLayer *layer, struct tm *tick_time,
 	/* 4.1.0: the drawn lines replace the date row (and the alarm on it). */
 	layer_set_hidden(text_layer_get_layer(layer->date_label), true);
 	layer_set_hidden(layer->date_alarm_layer, true);
+#endif
+#if defined(TL_INFO_LINES) || defined(TL_SIDE_STACKS)
 	layer_set_hidden(text_layer_get_layer(layer->step_label), true);
 	layer_set_hidden(text_layer_get_layer(layer->step_k_label), true);
 #endif
@@ -1153,7 +1241,7 @@ void time_layer_set_steps(TimeLayer *layer, int steps) {
 		return;
 	if (steps < 0)
 		steps = 0;
-#if defined(TL_INFO_LINES)
+#if defined(TL_INFO_LINES) || defined(TL_SIDE_STACKS)
 	/* 4.1.0: drawn under the clock (450, 1.1k, 12k); redraw only on change
 	 * of what is shown. */
 	{

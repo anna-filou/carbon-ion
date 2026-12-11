@@ -20,6 +20,7 @@ Changes since 4.0.0. The version number is not bumped yet.
 **Wind in Beaufort**
 - New setting: Strong wind Off / 5 / 6 / 7 / 8 Bft (default 6), based on sustained wind.
 - The wind row shows the Beaufort number: yellow, Melon above 7 Bft.
+- The weather line drops the word when space is short ("Rain in 3h" -> [drops] "in 3h") before it drops the calendar part.
 - Hours with both snow and strong wind show the wind, not the snowflake. The rain bars already show the snow.
 
 **Theme: Auto**
@@ -33,7 +34,8 @@ Changes since 4.0.0. The version number is not bumped yet.
 
 ## Watchface (Pebble Round 2)
 
-- The weather line replaces the city and condition icon above the clock. The calendar part is left out when the line would run into the curved strips.
+- The weather line replaces the city and condition icon above the clock. When it would run into the curved strips, the word goes first ("[snow] in 6h", "[bolt] for 1h"), then the calendar part.
+- Sleep sits left of the clock and steps right of it, each as an icon above the number. The Bluetooth and Quiet Time badges take the left side when they show, hiding sleep.
 - Hours with both snow and strong wind show the wind, as on Pebble Time 2.
 - The rest of the round face is unchanged.
 
