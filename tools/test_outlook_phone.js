@@ -71,7 +71,7 @@ check('wxsend sends WEATHER_OUTLOOK and WEATHER_WIND_BFT', [dict.WEATHER_OUTLOOK
 	check('Tomorrow 10 °C warmer: TEMP 30, tomorrow', [o.type, o.kind, o.days, o.start, o.end], [O.TYPE.TEMP, 30, 0, m1, m2]);
 	o = O.compute(tg(12, 3), NOW, 6, null);
 	check('Tomorrow 9 °C colder: TEMP 3', [o.type, o.kind], [O.TYPE.TEMP, 3]);
-	check('7 °C change: no TEMP', O.compute(tg(20, 27), NOW, 6, null).type, O.TYPE.DRY);
+	check('6 °C change: no TEMP', O.compute(tg(20, 26), NOW, 6, null).type, O.TYPE.DRY);
 	o = O.compute(tg(10, -2), NOW, 6, null, 'fahrenheit');
 	check('Fahrenheit: kind in °F, days 1, packs signed', [o.kind, o.days, O.pack(o)[1]], [28, 1, 28]);
 	check('Negative high packs as int8', O.pack(O.compute(tg(10, -2), NOW, 6, null))[1], 254);

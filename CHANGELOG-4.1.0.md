@@ -5,7 +5,7 @@ Changes since 4.0.0. The version number is not bumped yet.
 ## Watchface (Pebble Time 2)
 
 **Weather line above the clock**
-- Shows, in order of priority: precipitation now ("Rain for 2h"), precipitation coming ("Rain in 3h", "Rain tomorrow"), strong wind ("7 Bft in 3h"), a big temperature change ("30°C tomorrow" when tomorrow's high is at least 8 °C above or below today's), or "Dry for 7d".
+- Shows, in order of priority: precipitation now ("Rain for 2h"), precipitation coming ("Rain in 3h", "Rain tomorrow"), strong wind ("7 Bft in 3h"), a big temperature change ("30°C tomorrow" when tomorrow's high is at least 7 °C above or below today's), or "Dry for 7d".
 - After a separator, a calendar icon and the time to the next event ("3h"), if an event starts within 12 hours.
 
 **Line below the clock**

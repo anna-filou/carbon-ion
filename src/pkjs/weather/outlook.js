@@ -27,7 +27,7 @@ var WET_POP = 30;      /* % chance an hour needs to count as wet */
 var WET_MM = 0.1;      /* mm/h that count as wet without a precipitation code */
 var DAY_POP = 40;      /* daily rows: highest hourly chance */
 var DAY_MM = 1;        /* daily rows: day total in mm */
-var TEMP_JUMP = 8;     /* °C between today's and tomorrow's high */
+var TEMP_JUMP = 7;     /* °C between today's and tomorrow's high */
 
 /* WMO code → kind; null for dry codes. */
 function kindOf(code, mm) {
