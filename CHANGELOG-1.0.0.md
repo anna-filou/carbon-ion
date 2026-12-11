@@ -49,13 +49,15 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 ## Android / phone
 
 - Calendar events come from the Pebble app's calendar source (plugin `calendar/event`). On older Pebble apps no events are shown. The ICS URL option was removed. See `docs/ics-calendar.md` for how it worked and how to restore it.
-- Calendar rows filter by calendar name. A blank name matches every calendar not listed in another row.
+- Calendar settings: a "Show calendar events" toggle, then up to 3 calendars by name, each with its own colour and position (Calendar 2 and 3 appear once the one above has a name). No names: every calendar. "Other calendars" adds the unnamed ones in grey. Older row settings are converted on first run.
+- All-day events are skipped: they drew as a block over the whole day and showed as the "next event" at midnight.
+- The next alarm is its own toggle (Alarm section) with colour and position, independent of calendar events.
 - The 7-day outlook uses Open-Meteo daily data when the chosen provider has no daily forecast.
 - Every provider now sends sustained wind.
 
 ## Technical
 
-- New AppMessage keys 10098–10106 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3, SETTING_MOON_PHASE).
+- New AppMessage keys 10098–10111 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3, SETTING_MOON_PHASE; phone-only SETTING_CALENDAR_SHOW, SETTING_CALENDAR_OTHER, SETTING_ALARM_SHOW, SETTING_ALARM_COLOR, SETTING_ALARM_PLACE). SETTING_CALENDAR_SOURCE_1..3 are only read for migration. Event colour 16 = grey (other calendars).
 - WEATHER_OUTLOOK is 12 bytes: type, kind, bft, days, start (u32 LE), end (u32 LE). Type 5 (temperature change): kind = tomorrow's high as int8 in the user's unit, days = 1 for °F.
 - Weather persist version 8.
 - Manifest permissions: Location, Calendar, Internet (weather provider domains).

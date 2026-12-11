@@ -7,9 +7,12 @@
  * then shows no calendar events. The ICS link reader this replaced is
  * described in docs/ics-calendar.md.
  *
- * Calendar rows in the settings: a calendar name (blank = every calendar
- * not named in another row), a colour and a place on the track; or "Next
- * alarm" (packAlarmRows). The plugin has no colour per calendar.
+ * Settings (1.0.0): up to 3 named calendars, each with a colour and a place
+ * on the day bar. No names: every calendar, in Calendar 1's colour and place.
+ * "Other calendars" adds the unnamed ones in grey. All-day events are
+ * skipped. The next alarm is its own toggle (packAlarmRows). The plugin has
+ * no colour per calendar. Older settings are converted by
+ * settings.migrateCalendarSettings.
  *
  * @license GPL-3.0-or-later
  */
@@ -24,18 +27,17 @@ var EVENTS_KEY = 'cached_plugin_events';
 var SOURCE_LIMIT = 30;          /* soonest events asked of the plugin */
 var ROWS = 3;
 var ROW_COLOR_DEFAULTS = [1, 7, 2];
+var OTHER_COLOR = 16;          /* grey; daylight_layer.c prv_event_color */
+var ALARM_COLOR_DEFAULT = 11;  /* Melon */
 
-/** Timed events nearest/overlapping now first, then all-day; start order. */
+/** Events nearest/overlapping now first, capped; returned in start order. */
 function pickNearest(events, cap, nowSec) {
 	nowSec = nowSec || Math.floor(Date.now() / 1000);
 	function gap(e) {
 		if (e.start <= nowSec && e.end >= nowSec) return 0;
 		return e.start > nowSec ? e.start - nowSec : nowSec - e.end;
 	}
-	function byGap(a, b) { return gap(a) - gap(b); }
-	var timed = events.filter(function (e) { return !e.allDay; }).sort(byGap);
-	var allDay = events.filter(function (e) { return e.allDay; }).sort(byGap);
-	var picked = timed.concat(allDay).slice(0, cap);
+	var picked = events.slice().sort(function (a, b) { return gap(a) - gap(b); }).slice(0, cap);
 	picked.sort(function (a, b) { return a.start - b.start; });
 	return picked;
 }
@@ -53,36 +55,43 @@ function getCalendarPlaceSetting(s, key, fallback) {
 	return n;
 }
 
-/** Row i (0-based) set to "Next alarm" in Clay. */
-function isAlarmRow(s, i) {
-	return parseInt(getStringSetting(s, 'SETTING_CALENDAR_SOURCE_' + (i + 1), '0'), 10) === 1;
+/** Next alarm for the watch's alarm rows: byte 0 = 0x80 | place<<4 | color. */
+function packAlarmRows(s) {
+	if (!getBoolSetting(s, 'SETTING_ALARM_SHOW', false)) return 0;
+	var c = getCalendarColorSetting(s, 'SETTING_ALARM_COLOR', ALARM_COLOR_DEFAULT);
+	var p = getCalendarPlaceSetting(s, 'SETTING_ALARM_PLACE', 0);
+	return 0x80 | (p << 4) | c;
 }
 
-/** Pack per-row alarm info for the watch: byte i = 0x80 | place<<4 | color. */
-function packAlarmRows(s) {
-	var v = 0;
-	for (var i = 0; i < ROWS; i++) {
-		if (!isAlarmRow(s, i)) continue;
-		var c = getCalendarColorSetting(s, 'SETTING_CALENDAR_COLOR_' + (i + 1), ROW_COLOR_DEFAULTS[i]);
-		var p = getCalendarPlaceSetting(s, 'SETTING_CALENDAR_PLACE_' + (i + 1), 0);
-		v |= ((0x80 | (p << 4) | c) << (8 * i));
-	}
-	return v | 0;
+/** Calendar events on (toggle on and a drawing style chosen). */
+function calendarsOn(s) {
+	return getBoolSetting(s, 'SETTING_CALENDAR_SHOW', true) &&
+		parseInt(getStringSetting(s, 'SETTING_TIMELINE_EVENT', '2'), 10) !== 0;
 }
 
 function normName(n) { return String(n || '').trim().toLowerCase(); }
 
-/** Calendar rows: [{name (normalised, '' = the rest), color, place}]. */
+function rowAt(s, i) {
+	return {
+		name: normName(getStringSetting(s, 'SETTING_CALENDAR_NAME_' + (i + 1), '')),
+		color: getCalendarColorSetting(s, 'SETTING_CALENDAR_COLOR_' + (i + 1), ROW_COLOR_DEFAULTS[i]),
+		place: getCalendarPlaceSetting(s, 'SETTING_CALENDAR_PLACE_' + (i + 1), 0),
+	};
+}
+
+/**
+ * Calendar rows: [{name (normalised, '' = the rest), color, place}].
+ * Named calendars; none named → one catch-all row from Calendar 1;
+ * "Other calendars" → a grey catch-all row after the named ones.
+ */
 function getCalendarRows(s) {
 	var rows = [];
 	for (var i = 0; i < ROWS; i++) {
-		if (isAlarmRow(s, i)) continue;
-		rows.push({
-			name: normName(getStringSetting(s, 'SETTING_CALENDAR_NAME_' + (i + 1), '')),
-			color: getCalendarColorSetting(s, 'SETTING_CALENDAR_COLOR_' + (i + 1), ROW_COLOR_DEFAULTS[i]),
-			place: getCalendarPlaceSetting(s, 'SETTING_CALENDAR_PLACE_' + (i + 1), 0),
-		});
+		var r = rowAt(s, i);
+		if (r.name) rows.push(r);
 	}
+	if (!rows.length) return [rowAt(s, 0)];
+	if (getBoolSetting(s, 'SETTING_CALENDAR_OTHER', false)) rows.push({ name: '', color: OTHER_COLOR, place: 0 });
 	return rows;
 }
 
@@ -201,17 +210,34 @@ function start(onChange) {
 	return true;
 }
 
+function isLocalMidnight(sec) {
+	var d = new Date(sec * 1000);
+	return d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0;
+}
+
+/**
+ * All-day events (flag set, or whole local days from midnight to midnight,
+ * for calendars that leave the flag off). They would draw as a block over
+ * the whole day and show as "next event" at midnight.
+ */
+function isAllDay(e) {
+	if (e.allDay) return true;
+	var len = e.end - e.start;
+	return len >= 23 * 3600 && isLocalMidnight(e.start) && isLocalMidnight(e.end);
+}
+
 /**
  * Events for the watch in the timeline window, with row colour and place.
  *
  * @param {Array}  events  [{start, end, allDay, calendar}]
  * @param {Object} s       Clay settings
- * @returns {{start,end,allDay,color,place}[]}
+ * @returns {{start,end,allDay,color,place}[]} (all-day events skipped)
  */
 function eventsForWatch(events, s, win) {
 	var rows = getCalendarRows(s);
 	var out = [];
 	(events || []).forEach(function (e) {
+		if (isAllDay(e)) return;
 		if (!(e.start < win.windowEnd && e.end > win.windowStart)) return;
 		var row = rowFor(rows, e.calendar);
 		if (!row) return;
@@ -223,8 +249,7 @@ function eventsForWatch(events, s, win) {
 /** Fill payload.timeline_events from the stored plugin events. */
 function fetchCalendarEvents(payload, callback) {
 	var s = readClaySettings();
-	var mode = parseInt(getStringSetting(s, 'SETTING_TIMELINE_EVENT', '1'), 10);
-	if (mode === 0 || s_supported === false) {
+	if (!calendarsOn(s) || s_supported === false) {
 		payload.timeline_events = [];
 		callback(payload);
 		return;
@@ -236,6 +261,6 @@ function fetchCalendarEvents(payload, callback) {
 module.exports = {
 	start: start, fetchCalendarEvents: fetchCalendarEvents, packAlarmRows: packAlarmRows,
 	getCalendarRows: getCalendarRows, rowFor: rowFor, parseInstances: parseInstances,
-	eventsForWatch: eventsForWatch, pickNearest: pickNearest,
+	eventsForWatch: eventsForWatch, pickNearest: pickNearest, isAllDay: isAllDay, calendarsOn: calendarsOn,
 	getTimelineEventWindow: getTimelineEventWindow, clearCalEventCaches: clearCalEventCaches,
 };

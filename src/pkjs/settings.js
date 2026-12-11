@@ -134,6 +134,50 @@ function flattenClaySettings(rawSettings) {
 }
 
 /**
+ * 1.0.0: calendar rows (source / name / colour / position, a blank name
+ * catching the rest) → "Show calendar events", up to 3 named calendars,
+ * "Other calendars" and a separate next-alarm toggle. Runs once: only while
+ * SETTING_CALENDAR_SHOW is unset and an old calendar key is stored.
+ * Mutates and returns flat (unwrapped) settings.
+ */
+function migrateCalendarSettings(f) {
+	if (f.SETTING_CALENDAR_SHOW !== undefined) return f;
+	var old = ['SETTING_TIMELINE_EVENT'];
+	for (var n = 1; n <= 3; n++) old.push('SETTING_CALENDAR_SOURCE_' + n, 'SETTING_CALENDAR_NAME_' + n);
+	if (!old.some(function (k) { return f[k] !== undefined; })) return f;
+
+	var te = parseInt(f.SETTING_TIMELINE_EVENT, 10);
+	f.SETTING_CALENDAR_SHOW = te !== 0;
+	if (te !== 1) f.SETTING_TIMELINE_EVENT = '2';
+
+	var defs = [1, 7, 2], rows = [];
+	for (var i = 1; i <= 3; i++) {
+		rows.push({ alarm: parseInt(f['SETTING_CALENDAR_SOURCE_' + i], 10) === 1,
+			name: String(f['SETTING_CALENDAR_NAME_' + i] || '').trim(),
+			color: f['SETTING_CALENDAR_COLOR_' + i] !== undefined ? String(f['SETTING_CALENDAR_COLOR_' + i]) : String(defs[i - 1]),
+			place: f['SETTING_CALENDAR_PLACE_' + i] !== undefined ? String(f['SETTING_CALENDAR_PLACE_' + i]) : '0' });
+		delete f['SETTING_CALENDAR_SOURCE_' + i];
+	}
+	var alarm = rows.filter(function (r) { return r.alarm; })[0];
+	f.SETTING_ALARM_SHOW = !!alarm;
+	if (alarm) { f.SETTING_ALARM_COLOR = alarm.color; f.SETTING_ALARM_PLACE = alarm.place; }
+
+	var cals = rows.filter(function (r) { return !r.alarm; });
+	var named = cals.filter(function (r) { return r.name; });
+	var blank = cals.filter(function (r) { return !r.name; })[0];
+	/* No names: the catch-all row becomes Calendar 1 (all calendars). */
+	var keep = named.length ? named : [blank || { name: '', color: '1', place: '0' }];
+	f.SETTING_CALENDAR_OTHER = named.length > 0 && !!blank;
+	for (var j = 0; j < 3; j++) {
+		var r = keep[j] || { name: '', color: String(defs[j]), place: '0' };
+		f['SETTING_CALENDAR_NAME_' + (j + 1)] = r.name;
+		f['SETTING_CALENDAR_COLOR_' + (j + 1)] = r.color;
+		f['SETTING_CALENDAR_PLACE_' + (j + 1)] = r.place;
+	}
+	return f;
+}
+
+/**
  * Repair corrupted clay-settings in localStorage (e.g. '[object Object]' URLs).
  */
 function sanitizeClaySettingsStorage() {
@@ -150,6 +194,8 @@ function sanitizeClaySettingsStorage() {
 		['cached_calendar_url', 'cached_calendar_url_2', 'cached_calendar_url_3', 'cached_timeline_events'].forEach(function (k) {
 			try { localStorage.removeItem(k); } catch (e) { }
 		});
+
+		migrateCalendarSettings(flatSettings);
 
 		/* 2.8.1: MeteoSwiss toggle → Open-Meteo Model dropdown. */
 		if (flatSettings.SETTING_OM_MODEL === undefined || flatSettings.SETTING_OM_MODEL === '') {
@@ -443,7 +489,9 @@ function buildSettingsDict(rawSettings) {
 	 * longer sent; the watch reads SETTING_STEP_DISPLAY (legacy keys are only
 	 * read above, to migrate old Clay settings). */
 
+	/* 1.0.0: "Show calendar events" off → 0 (off on the watch). */
 	var timelineEvent = extractInt(rawSettings['SETTING_TIMELINE_EVENT']);
+	if (extractBool(rawSettings['SETTING_CALENDAR_SHOW']) === 0) timelineEvent = 0;
 	if (!isNaN(timelineEvent) && timelineEvent >= 0 && timelineEvent <= 2) {
 		dict['SETTING_TIMELINE_EVENT'] = timelineEvent;
 	}
@@ -572,6 +620,7 @@ function rememberProviderKey(map, provider, key, caps) {
 }
 
 module.exports = {
+	migrateCalendarSettings: migrateCalendarSettings,
 	rememberProviderKey: rememberProviderKey, WX_KEYS_STORE: WX_KEYS_STORE,
 	weatherSettingsChanged: weatherSettingsChanged, WEATHER_SETTING_KEYS: WEATHER_SETTING_KEYS,
 	normalizeBattery: normalizeBattery, BATTERY_OPTIONS: BATTERY_OPTIONS,

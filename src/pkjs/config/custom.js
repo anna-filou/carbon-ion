@@ -227,7 +227,42 @@ module.exports = function () {
 		if (normalizeBool(flick.get())) act.show(); else act.hide();
 	}
 
+	/* 1.0.0: calendar fields follow the toggle; Calendar 2/3 appear once the
+	 * one above has a name; "Other calendars" once any calendar is named;
+	 * alarm colour/position follow the alarm toggle. */
+	function calItem(k) { return clayConfig.getItemByMessageKey(k); }
+	function showIf(item, on) { if (item) { if (on) item.show(); else item.hide(); } }
+	function calName(i) { var it = calItem('SETTING_CALENDAR_NAME_' + i); return it ? String(it.get() || '').trim() : ''; }
+	function applyCalendarVisibility() {
+		var showItem = calItem('SETTING_CALENDAR_SHOW');
+		var on = !showItem || normalizeBool(showItem.get());
+		showIf(calItem('SETTING_TIMELINE_EVENT'), on);
+		var prevNamed = true, anyNamed = false;
+		for (var i = 1; i <= 3; i++) {
+			var named = calName(i) !== '';
+			var vis = on && (prevNamed || named);
+			showIf(clayConfig.getItemById('cal_h' + i), vis);
+			['NAME_', 'COLOR_', 'PLACE_'].forEach(function (k) { showIf(calItem('SETTING_CALENDAR_' + k + i), vis); });
+			prevNamed = vis && named;
+			anyNamed = anyNamed || named;
+		}
+		showIf(calItem('SETTING_CALENDAR_OTHER'), on && anyNamed);
+		var alarmItem = calItem('SETTING_ALARM_SHOW');
+		var alarmOn = alarmItem && normalizeBool(alarmItem.get());
+		showIf(calItem('SETTING_ALARM_COLOR'), alarmOn);
+		showIf(calItem('SETTING_ALARM_PLACE'), alarmOn);
+	}
+
 	clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
+		applyCalendarVisibility();
+		['SETTING_CALENDAR_SHOW', 'SETTING_ALARM_SHOW', 'SETTING_CALENDAR_NAME_1', 'SETTING_CALENDAR_NAME_2', 'SETTING_CALENDAR_NAME_3'].forEach(function (k) {
+			var it = calItem(k);
+			if (!it) return;
+			it.on('change', applyCalendarVisibility);
+			/* Inputs fire change on blur; follow typing too. */
+			var el = it.$manipulatorTarget && it.$manipulatorTarget[0];
+			if (el && el.addEventListener) el.addEventListener('input', applyCalendarVisibility);
+		});
 		var provItem = clayConfig.getItemByMessageKey('SETTING_WEATHER_PROVIDER');
 		/* 3.1.2: keep one API key per keyed provider while switching. */
 		var keyItem = clayConfig.getItemByMessageKey('SETTING_WEATHER_API_KEY');

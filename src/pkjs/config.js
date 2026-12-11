@@ -630,9 +630,16 @@ module.exports = [
 				"defaultValue": "Calendar"
 			},
 			{
+				"type": "toggle",
+				"messageKey": "SETTING_CALENDAR_SHOW",
+				"label": "Show calendar events",
+				"defaultValue": true,
+				"description": "From your phone's calendars through the Pebble app (needs a Pebble app with calendar access). All-day events are skipped. The next event within 12 h also shows above the clock."
+			},
+			{
 				"type": "select",
 				"messageKey": "SETTING_TIMELINE_EVENT",
-				"label": "Calendar events",
+				"label": "Draw as",
 				"defaultValue": 2,
 				"options": [
 					{
@@ -642,45 +649,24 @@ module.exports = [
 					{
 						"label": "Bar at start",
 						"value": 1
-					},
-					{
-						"label": "Off",
-						"value": 0
 					}
-				],
-				"description": "Events come from your phone's calendars through the Pebble app (needs a Pebble app with calendar access; older apps show no events). Up to 3 rows: a calendar or the next alarm. The next event within 12 h also shows above the clock."
+				]
 			},
 			{
 				"type": "text",
-				"defaultValue": "<strong>Row 1</strong>"
-			},
-			{
-				"type": "select",
-				"messageKey": "SETTING_CALENDAR_SOURCE_1",
-				"label": "Source",
-				"defaultValue": "0",
-				"options": [
-					{
-						"label": "Calendar",
-						"value": "0"
-					},
-					{
-						"label": "Next alarm",
-						"value": "1"
-					}
-				],
-				"description": "Next alarm draws a diamond in this row's colour."
+				"id": "cal_h1",
+				"defaultValue": "<strong>Calendar 1</strong>"
 			},
 			{
 				"type": "input",
 				"messageKey": "SETTING_CALENDAR_NAME_1",
-				"label": "Calendar name",
+				"label": "Name",
 				"defaultValue": "",
-				"description": "As named on your phone. Blank: every calendar not named in another row.",
 				"attributes": {
-					"placeholder": "Work",
+					"placeholder": "All calendars",
 					"autocomplete": "off"
-				}
+				},
+				"description": "As your phone shows it. Blank: all calendars."
 			},
 			{
 				"type": "select",
@@ -761,47 +747,31 @@ module.exports = [
 				"defaultValue": 0,
 				"options": [
 					{
-						"label": "On timeline",
+						"label": "On the day bar",
 						"value": 0
 					},
 					{
-						"label": "Above timeline",
+						"label": "Above the day bar",
 						"value": 1
 					},
 					{
-						"label": "Below timeline",
+						"label": "Below the day bar",
 						"value": 2
 					}
 				]
 			},
 			{
 				"type": "text",
-				"defaultValue": "<strong>Row 2</strong>"
-			},
-			{
-				"type": "select",
-				"messageKey": "SETTING_CALENDAR_SOURCE_2",
-				"label": "Source",
-				"defaultValue": "0",
-				"options": [
-					{
-						"label": "Calendar",
-						"value": "0"
-					},
-					{
-						"label": "Next alarm",
-						"value": "1"
-					}
-				]
+				"id": "cal_h2",
+				"defaultValue": "<strong>Calendar 2</strong>"
 			},
 			{
 				"type": "input",
 				"messageKey": "SETTING_CALENDAR_NAME_2",
-				"label": "Calendar name",
+				"label": "Name",
 				"defaultValue": "",
-				"description": "As named on your phone. Blank: every calendar not named in another row.",
 				"attributes": {
-					"placeholder": "Work",
+					"placeholder": "e.g. Personal",
 					"autocomplete": "off"
 				}
 			},
@@ -884,47 +854,31 @@ module.exports = [
 				"defaultValue": 0,
 				"options": [
 					{
-						"label": "On timeline",
+						"label": "On the day bar",
 						"value": 0
 					},
 					{
-						"label": "Above timeline",
+						"label": "Above the day bar",
 						"value": 1
 					},
 					{
-						"label": "Below timeline",
+						"label": "Below the day bar",
 						"value": 2
 					}
 				]
 			},
 			{
 				"type": "text",
-				"defaultValue": "<strong>Row 3</strong>"
-			},
-			{
-				"type": "select",
-				"messageKey": "SETTING_CALENDAR_SOURCE_3",
-				"label": "Source",
-				"defaultValue": "0",
-				"options": [
-					{
-						"label": "Calendar",
-						"value": "0"
-					},
-					{
-						"label": "Next alarm",
-						"value": "1"
-					}
-				]
+				"id": "cal_h3",
+				"defaultValue": "<strong>Calendar 3</strong>"
 			},
 			{
 				"type": "input",
 				"messageKey": "SETTING_CALENDAR_NAME_3",
-				"label": "Calendar name",
+				"label": "Name",
 				"defaultValue": "",
-				"description": "As named on your phone. Blank: every calendar not named in another row.",
 				"attributes": {
-					"placeholder": "Work",
+					"placeholder": "e.g. Family",
 					"autocomplete": "off"
 				}
 			},
@@ -1007,15 +961,130 @@ module.exports = [
 				"defaultValue": 0,
 				"options": [
 					{
-						"label": "On timeline",
+						"label": "On the day bar",
 						"value": 0
 					},
 					{
-						"label": "Above timeline",
+						"label": "Above the day bar",
 						"value": 1
 					},
 					{
-						"label": "Below timeline",
+						"label": "Below the day bar",
+						"value": 2
+					}
+				]
+			},
+			{
+				"type": "toggle",
+				"messageKey": "SETTING_CALENDAR_OTHER",
+				"label": "Other calendars",
+				"defaultValue": false,
+				"description": "Also show calendars not named above, in grey."
+			}
+		]
+	},
+	{
+		"type": "section",
+		"items": [
+			{
+				"type": "heading",
+				"defaultValue": "Alarm"
+			},
+			{
+				"type": "toggle",
+				"messageKey": "SETTING_ALARM_SHOW",
+				"label": "Show next alarm",
+				"defaultValue": false,
+				"description": "Draws a diamond on the day bar at the watch's next alarm."
+			},
+			{
+				"type": "select",
+				"messageKey": "SETTING_ALARM_COLOR",
+				"label": "Colour",
+				"defaultValue": 11,
+				"options": [
+					{
+						"label": "Cyan",
+						"value": 0
+					},
+					{
+						"label": "Blue",
+						"value": 1
+					},
+					{
+						"label": "Green",
+						"value": 2
+					},
+					{
+						"label": "Red",
+						"value": 3
+					},
+					{
+						"label": "Orange",
+						"value": 4
+					},
+					{
+						"label": "Purple",
+						"value": 5
+					},
+					{
+						"label": "Yellow",
+						"value": 6
+					},
+					{
+						"label": "Magenta",
+						"value": 7
+					},
+					{
+						"label": "Teal",
+						"value": 8
+					},
+					{
+						"label": "Pink",
+						"value": 9
+					},
+					{
+						"label": "Lime",
+						"value": 10
+					},
+					{
+						"label": "Melon",
+						"value": 11
+					},
+					{
+						"label": "Sky",
+						"value": 12
+					},
+					{
+						"label": "Mint",
+						"value": 13
+					},
+					{
+						"label": "Indigo",
+						"value": 14
+					},
+					{
+						"label": "Gold",
+						"value": 15
+					}
+				]
+			},
+			{
+				"type": "select",
+				"messageKey": "SETTING_ALARM_PLACE",
+				"label": "Position",
+				"defaultValue": 0,
+				"options": [
+					{
+						"label": "On the day bar",
+						"value": 0
+					},
+					{
+						"label": "Above the day bar",
+						"value": 1
+					},
+					{
+						"label": "Below the day bar",
 						"value": 2
 					}
 				]

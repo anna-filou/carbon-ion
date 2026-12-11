@@ -190,6 +190,7 @@ static GColor prv_event_color(uint8_t id, bool is_light) {
 	case 13: return GColorMintGreen;
 	case 14: return GColorIndigo;
 	case 15: return GColorChromeYellow;
+	case 16: return is_light ? GColorDarkGray : GColorLightGray; /* 1.0.0: other calendars */
 	case 0:
 	default:
 		return is_light ? GColorVividCerulean : GColorCyan;
@@ -642,12 +643,11 @@ static void prv_draw_marks(const DrawCtx *d, const DayMarks *dm, DaylightLayer *
 	prv_draw_noon_moon(d, dm);
 	prv_draw_battery(d, dl);
 	TimelineEventMode event_mode = settings_get()->timeline_event;
-	if (event_mode != TIMELINE_EVENT_NONE) {
+	if (event_mode != TIMELINE_EVENT_NONE)
 		prv_draw_events(d, dl, event_mode, false, true);
 #if defined(CARBON_MODERN_SERVICES)
-		prv_draw_alarm(d);
+	prv_draw_alarm(d); /* 1.0.0: own toggle, independent of calendar events */
 #endif
-	}
 }
 #endif
 
@@ -668,12 +668,11 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
 #else
 	prv_draw_noon_moon(&d, &dm);
 	prv_draw_battery(&d, dl);
-	if (event_mode != TIMELINE_EVENT_NONE) {
+	if (event_mode != TIMELINE_EVENT_NONE)
 		prv_draw_events(&d, dl, event_mode, true, true);
 #if defined(CARBON_MODERN_SERVICES)
-		prv_draw_alarm(&d);
+	prv_draw_alarm(&d);
 #endif
-	}
 	// Red needle last so it stays above events (covers below-track bars)
 	prv_draw_needle(&d);
 #endif
