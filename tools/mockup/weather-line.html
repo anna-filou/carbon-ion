@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:G;src:url(roboto-condensed-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:G;src:url(roboto-condensed-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:I;src:url(IcoMoon-Regular.ttf)}
+body{margin:0;background:#1d1d1f;color:#ddd;font:15px/1.4 system-ui,sans-serif;padding:28px 36px}
+.row{display:flex;gap:48px;align-items:flex-start}
+.face h2{font-size:17px;margin:0 0 10px;color:#fff;font-weight:600}
+canvas{image-rendering:pixelated;width:600px;height:684px;border-radius:18px;display:block}
+.small{display:flex;gap:16px;margin-top:14px;align-items:flex-end;color:#999;font-size:13px}
+.small canvas{width:200px;height:228px;border-radius:6px}
+ul{margin:8px 0 0;padding-left:18px;color:#bbb;max-width:600px}
+li{margin:2px 0}
+</style></head><body>
+<h2 style="margin:0 0 14px;color:#fff;font-size:18px">Weather line above the clock, spread info line below (Gothic 18 Bold)</h2>
+<div id="grid" style="display:grid;grid-template-columns:repeat(2,600px);gap:28px 40px"></div>
+<div class="small" id="ones" style="gap:12px"></div>
+<ul>
+ <li>Top: max wind today in Beaufort, then the next precipitation: type icon + "in 4h", "Tomorrow", "in 2 d", or "Dry for 3 d"</li>
+ <li>Wind icon white; rain/drizzle icon Picton Blue; thunderstorm icon Yellow (same colours as the timeline events)</li>
+ <li>Bottom: date left-aligned, steps centred, sleep right-aligned</li>
+ <li>City name and condition icon removed. Rain chart back to 25 px; event row 16 px for the bigger icons</li>
+</ul>
+<script>
+const W=200,H=228;
+const P_={black:'#000',white:'#fff',lg:'#aaaaaa',dg:'#555555',red:'#ff0000',cobalt:'#0055aa',picton:'#55aaff',
+ cadet:'#55aaaa',aqua:'#55ffaa',tiffany:'#00aaaa'};
+const CAP=0.711, GCAP={14:9,18:11,24:15,28:18};
+
+function blit(ctx,c,color){const d=c.getImageData(0,0,W,H).data;ctx.fillStyle=color;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[(y*W+x)*4+3]>115)ctx.fillRect(x,y,1,1);}
+function off(){const o=document.createElement('canvas');o.width=W;o.height=H;return o.getContext('2d');}
+function txt(ctx,s,{weight=400,cap=11,x,top,color='#fff',align='left'}){
+  const c=off();c.font=`${weight} ${cap/CAP}px G`;c.textAlign=align;c.fillStyle='#fff';
+  c.fillText(s,x,top+cap);blit(ctx,c,color);return c.measureText(s).width;}
+function icon(ctx,code,{size,x,cy,color='#fff'}){const c=off();c.font=`${size}px I`;c.textAlign='center';
+  c.textBaseline='middle';c.fillStyle='#fff';c.fillText(String.fromCodePoint(code),x,cy);blit(ctx,c,color);}
+const px=(ctx,x,y,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,1,1);};
+const rect=(ctx,x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+
+// Leco-style blocky digits: 3 cols (stroke, gap, stroke) x 5 rows
+const DIG={'1':["##.",".#.",".#.",".#.","###"],'3':["###","..#","###","..#","###"],'4':["#.#","#.#","###","..#","..#"]};
+const CW=[9,13,9],RH=[8,9,8,9,8];
+function clock(ctx,s,top){const gap=5,colW=8,dw=31;
+  let w=0;for(const k of s)w+=(k==':'?colW:dw)+gap;w-=gap;let x=Math.round((W-w)/2);
+  for(const k of s){if(k==':'){rect(ctx,x,top+9,colW,8,'#fff');rect(ctx,x,top+26,colW,8,'#fff');x+=colW+gap;continue;}
+    let yy=top;DIG[k].forEach((r,j)=>{let xx=x;[...r].forEach((b,i)=>{if(b=='#')rect(ctx,xx,yy,CW[i],RH[j],'#fff');xx+=CW[i];});yy+=RH[j];});
+    x+=dw+gap;}
+  return x;}
+
+// fog: two wavy rows, checkered DarkGray / LightGray
+function fog(ctx,cx,cy,big){
+  const wave=big?[0,-1,-2,-2,-1,0,1,2,2,1,0,-1,-2,-2,-1]:[0,-1,-1,0,1,1,0,-1,-1,0,1];
+  const rows=big?[-3,3]:[-2,2];const n=wave.length;
+  const pp=(x,y)=>px(ctx,x,y,((x+y)&1)?P_.lg:P_.dg);
+  rows.forEach(dy=>{for(let k=0;k<n;k++){const x=cx-(n>>1)+k;pp(x,cy+dy+wave[k]);
+    if(k<n-1&&wave[k+1]!=wave[k])pp(x,cy+dy+wave[k+1]);
+    if(big)pp(x,cy+dy+wave[k]+1);}});
+}
+function line2(ctx,x1,x2,y){for(let x=x1;x<=x2;x++)px(ctx,x,y,((x+y)&1)?P_.lg:P_.dg);}
+
+
+const SHOE=["####............","####............","#####...........","######..........","###.####........","####.#####......","##############..","###############.","################","................","################"];
+const SHOE_S=["###.........","###.........","####........","##.###......","###.####....","###########.","############","............","############"];
+function moonBits(n){const r=[];const R=n/2-0.5;for(let y=0;y<n;y++){let s='';for(let x=0;x<n;x++){
+  const a=(x-R)**2+(y-R)**2<=R*R+0.5, b=(x-R-n*0.33)**2+(y-R+n*0.2)**2<=(R*0.95)**2;s+=(a&&!b)?'#':'.';}r.push(s);}return r;}
+const Z=["####","..#.",".#..","####"];
+
+function feetBits(big){
+  const f=big?["#.#.#.","......",".####.","######","######","######",".#####","..###.","......","..###.","..###.","..##.."]
+             :["#.#..",".....",".###.","#####","#####",".####","..##.",".....","..##.","..##."];
+  const fw=f[0].length,gap=1,dy=big?3:2,w=fw*2+gap,h=f.length+dy;
+  const g=Array.from({length:h},()=>Array(w).fill('.'));
+  f.forEach((r,j)=>[...r].forEach((c,i)=>{if(c=='#'){g[j][fw-1-i]='#';g[j+dy][i+fw+gap]='#';}}));
+  return g.map(r=>r.join(''));}
+function bits(ctx,b,x,y,c){b.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch=='#')px(ctx,x+i,y+j,c);}));}
+function tw(s,w,cap){const c=off();c.font=`${w} ${cap/CAP}px G`;return Math.round(c.measureText(s).width);}
+function infoLine(ctx,top,P){
+  const cap=P.dateCap,w=P.dateW,big=cap>=15;
+  const shoe=feetBits(big), moon=moonBits(big?14:11);
+  const segs=[['t','Wed 9'],['sep'],['i',shoe,P.iconCol],['g',3],['t','450'],['sep'],['moon',moon],['g',4],['t','9h 33']];
+  const sepW=big?11:11;
+  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?sepW:s[0]=='g'?s[1]:s[0]=='i'?s[1][0].length:s[1][0].length;
+  let total=segs.reduce((a,s)=>a+wid(s),0);let x=Math.round((W-total)/2);
+  for(const s of segs){const sw=wid(s);
+    if(s[0]=='t')txt(ctx,s[1],{weight:w,cap,x,top});
+    else if(s[0]=='sep')rect(ctx,x+(sw>>1),top-1,big?2:1,cap+2,P_.dg);
+    else if(s[0]=='i')bits(ctx,s[1],x,top+cap-s[1].length,P.iconCol);
+    else if(s[0]=='moon'){bits(ctx,s[1],x,top+cap-s[1].length,P.sleepCol);}
+    x+=sw;}
+  return total;
+}
+
+
+const WIND=[0x780,0x800,0x800,0x7ff,0x000,0x000,0x1ff,0x200,0x200,0x1c0]; // event_layer wind mask, 12x10
+function mask(ctx,m,w,x,y,c){m.forEach((r,j)=>{for(let i=0;i<w;i++)if(r&(1<<i))px(ctx,x+i,y+j,c);});}
+const BOLT=[0x0e0,0x070,0x070,0x038,0x03c,0x1fe,0x0fe,0x07f,0x030,0x038,0x018,0x00c,0x004];
+const HRS=24,PAST=4.8;
+const hx=h=>Math.round((h+PAST)*W/HRS);
+const NOW=hx(0);
+const temps=[],feels=[];
+for(let i=-5;i<=20;i++){const t=i<0?11-i*0.42:i<9?11+0.15*Math.sin(i):11-(i-9)*0.42;temps.push(Math.max(7,t));feels.push(Math.max(5.3,t)-2.4+0.5*Math.sin(i*0.8));}
+const G18=GCAP[18];
+
+function weatherLine(ctx,top,S){
+  const cap=G18,w=700,gi=6;
+  const segs=[['wind'],['g',4],['t',S.bft+' Bft'],['sep']];
+  if(S.icon){segs.push(['ico',S.icon,S.iconCol],['g',3]);}
+  segs.push(['t',S.text]);
+  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?13:s[0]=='g'?s[1]:s[0]=='wind'?12:18;
+  let total=segs.reduce((a,s)=>a+wid(s),0),x=Math.round((W-total)/2);
+  for(const s of segs){const sw=wid(s);
+    if(s[0]=='t')txt(ctx,s[1],{weight:w,cap,x,top});
+    else if(s[0]=='sep')rect(ctx,x+6,top-1,1,cap+2,P_.dg);
+    else if(s[0]=='wind')mask(ctx,WIND,12,x,top+1,'#fff');
+    else if(s[0]=='ico')icon(ctx,s[1],{size:18,x:x+9,cy:top+cap/2,color:s[2]});
+    x+=sw;}
+  return total;
+}
+function bottomLine(ctx,top){
+  const cap=G18,w=700;
+  txt(ctx,'Wed 9',{weight:w,cap,x:4,top});
+  const feet=feetBits(false),fw=feet[0].length,nw=tw('450',w,cap),sw=fw+3+nw;let x=Math.round((W-sw)/2);
+  bits(ctx,feet,x,top+cap-feet.length,'#00ff55');txt(ctx,'450',{weight:w,cap,x:x+fw+3,top});
+  const moon=moonBits(11),tw2=tw('9h 33',w,cap);x=W-4-tw2;
+  txt(ctx,'9h 33',{weight:w,cap,x,top});bits(ctx,moon,x-4-moon[0].length,top+cap-moon.length,'#aa55ff');
+}
+
+function face(ctx,S){
+  const P={dayH:18,cloudH:14,rainH:25,evH:16};
+  rect(ctx,0,0,W,H,'#000');
+  const ly=8;
+  rect(ctx,0,ly,W,1,P_.lg);
+  const sr=hx(-6.5),ss=hx(7);
+  rect(ctx,Math.max(0,sr),ly-1,ss-Math.max(0,sr),3,'#fff');
+  [ss,hx(17.3)].forEach(x=>rect(ctx,x,ly-4,1,9,'#fff'));
+  ctx.fillStyle='#000';ctx.beginPath();ctx.arc(hx(11)+.5,ly+.5,4,0,7);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.beginPath();ctx.arc(hx(11)+.5,ly+.5,3,0,7);ctx.stroke();
+  // clouds (cover per scenario: scallops only where cloudy)
+  const cy0=P.dayH+1;
+  for(let x=0;x<W;x++){if(!S.cloud(x/W*24-PAST))continue;const ph=x%5;rect(ctx,x,cy0,1,(ph==0||ph==4)?2:3,'#fff');if(ph==2)rect(ctx,x,cy0+3,1,1,'#fff');}
+  // rain bars
+  const rY=P.dayH+P.cloudH;
+  for(let h=-4;h<20;h++){const r=S.rain(h);if(!r)continue;const x1=hx(h),x2=hx(h+1);
+    rect(ctx,x1,rY,x2-x1-1,Math.max(1,Math.round(r*P.rainH)),r>0.65?P_.picton:P_.cobalt);}
+  rect(ctx,NOW-2,0,5,1,P_.red);rect(ctx,NOW,0,1,ly+7,P_.red);
+  // event row
+  const eY=rY+P.rainH,ecy=eY+Math.floor(P.evH/2);
+  if(S.windSpan){const [a,b]=S.windSpan,x1=hx(a),x2=hx(b),c='#55ff55';
+    rect(ctx,x1,ecy,x2-x1,1,c);rect(ctx,x1,ecy-3,1,7,c);rect(ctx,x2,ecy-3,1,7,c);
+    const gx=Math.round((x1+x2)/2);rect(ctx,gx-8,ecy-6,16,13,'#000');mask(ctx,WIND,12,gx-6,ecy-5,c);}
+  if(S.bolt!=null){mask(ctx,BOLT,9,hx(S.bolt)-4,ecy-6,'#ffff00');}
+  // time block
+  const tb=eY+P.evH;
+  const lw=weatherLine(ctx,tb+3,S);console.log(S.text,lw);
+  const dTop=tb+19;
+  clock(ctx,'13:14',dTop);
+  bottomLine(ctx,dTop+42+10);
+  // temp chart
+  const T0=172,TH=56,lo=Math.min(...feels)-0.5,hi=Math.max(...temps)+0.3;
+  const ty=t=>T0+3+(1-(t-lo)/(hi-lo))*(TH-10);
+  const at=(arr,x)=>{const f=x/W*25,i=Math.min(24,Math.floor(f));return arr[i]+(arr[i+1]-arr[i])*(f-i);};
+  let prev=null;
+  for(let x=0;x<W;x++){const y=Math.round(ty(at(temps,x)));
+    if(x>NOW){rect(ctx,x,y,1,T0+TH-y,P_.cadet);rect(ctx,x,y,1,2,P_.aqua);}
+    else{const a=prev??y;rect(ctx,x,Math.min(a,y),1,Math.abs(a-y)+2,'#fff');}
+    prev=y;const fy=Math.round(ty(at(feels,x)));if(x%5<3)px(ctx,x,fy,'#fff');}
+  rect(ctx,NOW,T0-2,1,TH+2,P_.red);
+  for(let h=-4;h<=19;h++)rect(ctx,hx(h),H-3,1,3,'#fff');
+  const z=(TH-2)/3,lab=(s,cap,i)=>txt(ctx,s,{weight:700,cap,x:35,top:Math.round(T0+z*i+(z-cap)/2),align:'right'});
+  lab('13',GCAP[18],0);lab('11',GCAP[24],1);lab('7',GCAP[18],2);
+}
+const SC=[
+ {title:'Drizzle later today',bft:3,icon:0xF62F,iconCol:'#55aaff',text:'Drizzle in 4h',
+  cloud:h=>h>1.5,rain:h=>h>=4&&h<10?[.15,.3,.35,.3,.2,.1][h-4]:0},
+ {title:'Dry spell',bft:0,icon:null,text:'Dry for 3 d',cloud:h=>h>13&&h<17,rain:()=>0},
+ {title:'Windy, storm tomorrow (dry today)',bft:6,icon:0xF611,iconCol:'#ffff00',text:'Tomorrow',
+  cloud:h=>h>9,rain:h=>h>=17?.5+.2*(h-17):0,windSpan:[2,12],bolt:18},
+ {title:'Rain in a couple of days',bft:2,icon:0xF4B7,iconCol:'#55aaff',text:'Rain in 2 d',cloud:h=>h<3||h>15,rain:()=>0},
+];
+Promise.all(['400 20px G','700 20px G'].map(f=>document.fonts.load(f))).then(()=>document.fonts.load('20px I','')).then(()=>{
+  const grid=document.getElementById('grid'),ones=document.getElementById('ones');
+  for(const S of SC){const d=document.createElement('div');d.className='face';d.innerHTML=`<h2>${S.title}</h2>`;
+    const c=document.createElement('canvas');c.width=W;c.height=H;d.appendChild(c);grid.appendChild(d);face(c.getContext('2d'),S);
+    const c1=document.createElement('canvas');c1.width=W;c1.height=H;ones.appendChild(c1);face(c1.getContext('2d'),S);}
+  ones.insertAdjacentHTML('beforeend','<span>actual size (1&times;)</span>');
+  document.body.dataset.ready=1;});
+</script></body></html>
