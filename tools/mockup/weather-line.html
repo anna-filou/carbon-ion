@@ -17,9 +17,11 @@ li{margin:2px 0}
 <div id="grid" style="display:grid;grid-template-columns:repeat(2,600px);gap:28px 40px"></div>
 <div class="small" id="ones" style="gap:12px"></div>
 <ul>
+ <li><b>Past</b> (left of the now line) drawn at low opacity: every colour one palette step darker, in the top strips and in the chart</li>
+ <li>Temperature labels all Gothic 18: current <b>bold</b>, high and low regular</li>
  <li><b>Rain bars: length = amount (mm/h), colour = chance</b>. Three steps: under 30 %, 30–60 %, over 60 %. Rain: Duke Blue → Cobalt → Picton Blue. Snow: dark grey → light grey → white. Sleet/mix: Midnight Green → Tiffany → Electric Blue</li>
  <li><b>Snow</b>: white snowflake on the event row over the snow hours, and above the clock ("Snow in 5h")</li>
- <li><b>Wind</b> on the event row: yellow range + icon + Beaufort number; <b>&gt; 7 Bft</b> light red (#FF5555)</li>
+ <li><b>Wind</b> on the event row: yellow range + icon + Beaufort number; <b>&gt; 7 Bft</b> Melon (#FFAAAA): dark reds are hard to see on the Pebble screen</li>
  <li><b>Clouds</b> drawn as on the watch (Total mode): 3-lobe puffs per hour sized by cover, yellow <b>sun rays</b> hanging from the strip top (length = sunshine). Rain bars now start 3 px higher, right under the puffs</li>
  <li><b>Calendar events</b> on the daylight track, colour per calendar: duration = 3 px block, start-only = 3 px bar; on, above or below the track</li>
  <li><b>Steps</b>: under 1000 as is, then 1k, 1.1k … 9.9k, then 10k, 12k. <b>Sleep</b>: 9h33</li>
@@ -172,7 +174,7 @@ function face(ctx,S){
   if(S.fogSpan){const [a,b]=S.fogSpan,x1=hx(a),x2=hx(b);
     line2(ctx,x1,x2,ecy);for(let y=ecy-3;y<=ecy+3;y++){px(ctx,x1,y,P_.lg);px(ctx,x2,y,P_.lg);}
     const gx=Math.round((x1+x2)/2);rect(ctx,gx-8,ecy-6,17,13,'#000');fog(ctx,gx,ecy-1,true);}
-  if(S.windSpan){const [a,b]=S.windSpan,x1=hx(a),x2=hx(b),c=S.bft>7?'#ff5555':'#ffff00';
+  if(S.windSpan){const [a,b]=S.windSpan,x1=hx(a),x2=hx(b),c=S.bft>7?'#ffaaaa':'#ffff00';
     rect(ctx,x1,ecy,x2-x1,1,c);rect(ctx,x1,ecy-3,1,7,c);rect(ctx,x2,ecy-3,1,7,c);
     const n=String(S.bft),nw=tw(n,700,GCAP[18]),gw=12+3+nw,gx=Math.round((x1+x2)/2-gw/2);
     rect(ctx,gx-3,ecy-7,gw+6,15,'#000');mask(ctx,WIND,12,gx,ecy-5,c);
@@ -212,8 +214,12 @@ function face(ctx,S){
   for(let k=Math.ceil(NOWH-PAST);k<=NOWH+HRS;k++){const x=hx(k-NOWH);if(x<0||x>=W)continue;const lbl=k%3==0;
     if(!lbl||x<=24||x>=W-6)rect(ctx,x,T0+TH+1,1,2,P_.lg);
     if(lbl&&x>24&&x<W-6)txt(ctx,String(k%24),{weight:700,cap:GCAP[14],x:x+1,top:T0+TH+2,align:'center',color:P_.lg});}
-  const z=(TH+2)/3,lab=(s,cap,i)=>txt(ctx,s,{weight:700,cap,x:20,top:Math.round(T0+z*i+(z-cap)/2),align:'right'});
-  const sh=S.tshift||0;lab(String(13+sh),GCAP[18],0);lab(String(11+sh),GCAP[24],1);lab(String(7+sh),GCAP[18],2);
+  // past at low opacity: one palette step darker per channel (ff->aa->55->00), left of the now line
+  const dim=(y0,y1)=>{const im=ctx.getImageData(0,y0,NOW,y1-y0),d=im.data,m={255:170,170:85,85:0,0:0};
+    for(let i=0;i<d.length;i+=4){d[i]=m[d[i]]??0;d[i+1]=m[d[i+1]]??0;d[i+2]=m[d[i+2]]??0;}ctx.putImageData(im,0,y0);};
+  dim(0,tb);dim(T0-2,H);
+  const z=(TH+2)/3,lab=(s,cap,i,w)=>txt(ctx,s,{weight:w,cap,x:20,top:Math.round(T0+z*i+(z-cap)/2),align:'right'});
+  const sh=S.tshift||0;lab(String(13+sh),GCAP[18],0,400);lab(String(11+sh),GCAP[18],1,700);lab(String(7+sh),GCAP[18],2,400);
 }
 const SC=[
  {title:'Snow tonight, then sleet (snowflake on the event row)',icon:0xF590,iconCol:'#fff',text:'Snow in 5h',steps:2300,sleep:'8h40',tshift:-12,
