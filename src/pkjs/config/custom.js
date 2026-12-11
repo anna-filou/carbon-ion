@@ -285,7 +285,7 @@ module.exports = function () {
 	function setupBackup() {
 		var exp = clayConfig.getItemById('backup_export');
 		var imp = clayConfig.getItemById('backup_import');
-		if (!exp || !imp) return;
+		if (!exp || !imp || typeof document === 'undefined' || !clayConfig.getAllItems) return;
 		exp.set('Export: copy this text and keep it somewhere (e.g. a note). API keys are not included.' +
 			'<textarea id="bk_out" readonly style="' + TA_STYLE + '"></textarea>' +
 			'<button type="button" id="bk_copy" style="' + BTN_STYLE + '">Copy</button> <small id="bk_copied"></small>');
