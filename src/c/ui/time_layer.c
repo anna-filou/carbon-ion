@@ -17,6 +17,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* 1.0.0: round, room each side of the welcome text on the date row (bezel). */
+#define TL_WELCOME_INSET 52
+
 struct TimeLayer {
 	Layer *container;
 	TextLayer *city_label;
@@ -48,6 +51,8 @@ struct TimeLayer {
 	GColor next_event_col;
 	int steps_raw;
 	int sleep_sec;
+	time_t welcome_until; /* 1.0.0: "Welcome to <city_buf>" until then */
+	char welcome_buf[40]; /* empty when no welcome shows */
 };
 
 /* 2.9.5: both status icons are solid rounded badges with an identical
@@ -709,6 +714,11 @@ static void prv_draw_bottom_line(TimeLayer *tl, GContext *ctx, int w, GColor fg)
 	const Settings *st = settings_get();
 	int ink = TL_BOTTOM_INK_Y;
 	graphics_context_set_text_color(ctx, fg);
+	if (tl->welcome_buf[0]) { /* 1.0.0: the welcome replaces the whole line */
+		int ww = prv_line_w(tl->welcome_buf);
+		prv_line_text(ctx, tl->welcome_buf, (w - ww) / 2, ink, ww);
+		return;
+	}
 	enum { STEP_GAP = 3, SLEEP_GAP = 4, MIN_GAP = 6 };
 
 	/* Sleep, right-aligned */
@@ -989,12 +999,21 @@ void time_layer_set_status(TimeLayer *layer, bool bt_connected, bool quiet_time)
 	}
 }
 
+static void prv_update_welcome(TimeLayer *layer);
+
 void time_layer_set_city(TimeLayer *layer, const char *city) {
 	if (!layer || !city)
 		return;
 	strncpy(layer->city_buf, city, sizeof(layer->city_buf) - 1);
 	layer->city_buf[sizeof(layer->city_buf) - 1] = '\0';
 	prv_update_location_row(layer);
+}
+
+void time_layer_set_welcome_until(TimeLayer *layer, time_t until) {
+	if (!layer)
+		return;
+	layer->welcome_until = until;
+	prv_update_welcome(layer);
 }
 
 void time_layer_set_condition(TimeLayer *layer, WeatherCondition cond, bool is_day) {
@@ -1012,6 +1031,31 @@ void time_layer_set_condition(TimeLayer *layer, WeatherCondition cond, bool is_d
 		}
 	}
 	prv_update_location_row(layer);
+}
+
+/* 1.0.0: "Welcome to <city>" for an hour after a move (the phone decides
+ * when); replaces the date line. Re-checked every minute and on new data. */
+static void prv_update_welcome(TimeLayer *layer) {
+	layer->welcome_buf[0] = '\0';
+	if (layer->city_buf[0] && prv_info_now() < layer->welcome_until) {
+		GRect fr = layer_get_frame(layer->container);
+#if defined(TL_INFO_LINES)
+		int avail = fr.size.w - 2 * TL_EDGE;
+		GFont wf = fonts_get_system_font(TL_LINE_FONT);
+#else
+		int avail = fr.size.w - 2 * TL_WELCOME_INSET;
+		GFont wf = fonts_get_system_font(TL_SMALL_FONT_KEY);
+#endif
+		snprintf(layer->welcome_buf, sizeof(layer->welcome_buf), "Welcome to %s", layer->city_buf);
+		if (graphics_text_layout_get_content_size(layer->welcome_buf, wf, GRect(0, 0, 400, 40),
+		                                          GTextOverflowModeWordWrap, GTextAlignmentLeft).w > avail)
+			snprintf(layer->welcome_buf, sizeof(layer->welcome_buf), "%s", layer->city_buf);
+	}
+#if !defined(TL_INFO_LINES)
+	text_layer_set_text(layer->date_label, layer->welcome_buf[0] ? layer->welcome_buf : layer->date_buf);
+#endif
+	if (layer->info_layer)
+		layer_mark_dirty(layer->info_layer);
 }
 
 void time_layer_update(TimeLayer *layer, struct tm *tick_time,
@@ -1062,6 +1106,14 @@ void time_layer_update(TimeLayer *layer, struct tm *tick_time,
 	                tick_time);
 	text_layer_set_text(layer->date_label, layer->date_buf);
 
+#if defined(DEMO_SCENARIO)
+	{ /* demo builds: the info lines use the frozen scenario clock */
+		struct tm now_tm = *tick_time;
+		s_demo_now = mktime(&now_tm);
+	}
+#endif
+	prv_update_welcome(layer);
+
 #if defined(TL_TOP_LINE)
 #if defined(TL_INFO_LINES)
 	/* 4.1.0: the drawn lines replace the date row. */
@@ -1070,9 +1122,6 @@ void time_layer_update(TimeLayer *layer, struct tm *tick_time,
 #if defined(TL_INFO_LINES) || defined(TL_SIDE_STACKS)
 	layer_set_hidden(text_layer_get_layer(layer->step_label), true);
 	layer_set_hidden(text_layer_get_layer(layer->step_k_label), true);
-#endif
-#if defined(DEMO_SCENARIO)
-	s_demo_now = now;
 #endif
 	layer_mark_dirty(layer->info_layer);
 #endif

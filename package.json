@@ -130,7 +130,9 @@
       "SETTING_ALARM_SHOW": 10109,
       "SETTING_ALARM_COLOR": 10110,
       "SETTING_ALARM_PLACE": 10111,
-      "SETTING_FLICK_RANGES": 10112
+      "SETTING_FLICK_RANGES": 10112,
+      "WELCOME_UNTIL": 10113,
+      "SETTING_WELCOME": 10114
     },
     "resources": {
       "media": [
@@ -173,7 +175,9 @@
             "api.tomorrow.io",
             "api.weatherapi.com",
             "dataset.api.hub.geosphere.at",
-            "my.meteoblue.com"
+            "my.meteoblue.com",
+            "api.bigdatacloud.net",
+            "api-bdc.io"
           ]
         }
       }

@@ -301,7 +301,7 @@ check('3.0.3: 12h blank lead cell, steps capped at 99K in one font size (no 14/0
 		Object.keys(got).length === new Set(Object.keys(got).map(function (k) { return got[k]; })).size],
 		[{ STORAGE_KEY_SETTINGS: 0, STORAGE_KEY_BATT_HIST: 1, STORAGE_KEY_WEATHER: 2, STORAGE_KEY_WEATHER_PART2: 3, STORAGE_KEY_EVENTS: 4,
 			STORAGE_KEY_WEATHER_PART3: 5, STORAGE_KEY_BATT_LEARNED: 6, STORAGE_KEY_TAP_RANGE: 7, STORAGE_KEY_WEATHER_HDR: 8,
-			STORAGE_KEY_CLOUD_OVERRIDE: 9, STORAGE_KEY_WEATHER_PART4: 10, STORAGE_KEY_PHONE_ALARM: 11, STORAGE_KEY_BATT_PROFILE: 12 }, false, true]);
+			STORAGE_KEY_CLOUD_OVERRIDE: 9, STORAGE_KEY_WEATHER_PART4: 10, STORAGE_KEY_PHONE_ALARM: 11, STORAGE_KEY_BATT_PROFILE: 12, STORAGE_KEY_WELCOME_UNTIL: 13 }, false, true]);
 	var setH = fs.readFileSync(__dirname + '/../src/c/modules/settings.h', 'utf8');
 	check('3.0.3: settings.h uses generated MESSAGE_KEY_SETTING_* (no hardcoded 100xx outside the touch guard)',
 		[/#define KEY_SETTING_\w+ 100\d\d/.test(setH.replace(/#if defined\(CARBON_TOUCH_ENABLED\)\n\/\*[\s\S]*?#endif/, '')),

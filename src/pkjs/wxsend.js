@@ -234,6 +234,7 @@ function buildWeatherDict(payload) {
 	}
 	/* Always sent (2.8.5): the watch keys "this is weather" and the hour
 	 * alignment on it, even when the current temperature is missing. */
+	dict['WELCOME_UNTIL'] = Math.floor(Number(payload.welcome_until) || 0); /* 1.0.0 */
 	dict['WEATHER_FETCH_TIME'] = Math.floor(payload.fetch_time != null ? payload.fetch_time : Date.now() / 1000);
 
 	/* 2.8.0: fog bitmask (bit i = hour i), provider flags, valid hours. */

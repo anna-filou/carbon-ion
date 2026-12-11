@@ -57,6 +57,8 @@ TimeLayer *time_layer_create(GRect frame);
 void time_layer_destroy(TimeLayer *layer);
 Layer *time_layer_get_layer(TimeLayer *layer);
 void time_layer_set_city(TimeLayer *layer, const char *city);
+/* 1.0.0: "Welcome to <city>" replaces the date line until `until`. */
+void time_layer_set_welcome_until(TimeLayer *layer, time_t until);
 void time_layer_set_condition(TimeLayer *layer, WeatherCondition cond, bool is_day);
 void time_layer_set_status(TimeLayer *layer, bool bt_connected, bool quiet_time);
 // settings is used for date_format only; 24h is read from clock_is_24h_style()

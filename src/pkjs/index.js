@@ -37,6 +37,7 @@ clay.registerComponent(require('./config/debug'));
 clay.registerComponent(require('./config/backup'));
 
 var net = require('./net');
+var welcome = require('./welcome');
 var appmsg = require('./appmessage');
 var settings = require('./settings');
 var calendar = require('./calendar');
@@ -193,10 +194,16 @@ function fetchAndSend(lat, lon, isStaticLocation) {
 		tryFinish();
 	});
 
-	/* 1.0.0: no city name lookup (neither face shows the city). */
-	payload.city_name = '';
-	cityDone = true;
-	tryFinish();
+	/* 1.0.0: "Welcome to <city>" for an hour after a move of 25+ km; the
+	 * name is looked up only then (welcome.js). */
+	welcome.check(lat, lon, getBoolSetting(claySettings, 'SETTING_WELCOME', true),
+		function (url, cb) { retryXhr(url, 2, 2000, 'welcome geocode', cb); },
+		getLocalityLanguage(), Math.floor(Date.now() / 1000), function (w) {
+			payload.city_name = w.name;
+			payload.welcome_until = w.until;
+			cityDone = true;
+			tryFinish();
+		});
 }
 
 /**

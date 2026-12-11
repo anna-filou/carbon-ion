@@ -1170,7 +1170,15 @@ module.exports = [
 				"type": "toggle",
 				"messageKey": "SETTING_SHOW_BT_ALERT",
 				"label": "Disconnect alert",
-				"defaultValue": false
+				"defaultValue": false,
+				"description": "Shows a Bluetooth icon next to the clock while the phone is disconnected. Silent: no vibration."
+			},
+			{
+				"type": "toggle",
+				"messageKey": "SETTING_WELCOME",
+				"label": "Welcome to a new city",
+				"defaultValue": true,
+				"description": "After you move 25 km or more, shows \"Welcome to Berlin\" on the date line for an hour, so you know the weather is for where you are. The city name comes from BigDataCloud, asked only after such a move."
 			},
 			{
 				"type": "toggle",

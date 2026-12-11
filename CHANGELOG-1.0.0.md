@@ -55,15 +55,17 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - Refresh every 2 or 3 hours, besides 15, 30 and 60 min.
 - Wrist flick "Cycle range": tick which ranges the flick steps through (the Range setting is always included; fewer than 2 ticked = all).
 - Backup panel in the settings (collapsed, above Save): copy all settings as text (API keys left out) and paste them back later (Apply, then Save).
-- No more city name lookup (BigDataCloud): neither face shows the city. The "Detect city name" and "City text" settings and the api.bigdatacloud.net permission are gone.
+- City name: no more lookup on every refresh, and the "Detect city name" / "City text" settings are gone. Instead, "Welcome to a new city" (on by default): after a move of 25 km or more the date line shows "Welcome to Berlin" for an hour, so you know the weather is for where you are. The name is asked from BigDataCloud only after such a move (permissions: api.bigdatacloud.net and api-bdc.io, which it redirects to).
+- Disconnect alert explained in the settings: a silent Bluetooth icon next to the clock, no vibration.
 - The 7-day outlook uses Open-Meteo daily data when the chosen provider has no daily forecast.
 - Every provider now sends sustained wind.
 
 ## Technical
 
-- New AppMessage keys 10098–10112 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3, SETTING_MOON_PHASE; phone-only SETTING_CALENDAR_SHOW, SETTING_CALENDAR_OTHER, SETTING_ALARM_SHOW, SETTING_ALARM_COLOR, SETTING_ALARM_PLACE) and 10112 SETTING_FLICK_RANGES (bits 0-4 = 12/18/24/36/48 h; settings field flick_ranges appended). SETTING_CALENDAR_SOURCE_1..3 are only read for migration. Event colour 16 = grey (other calendars).
+- New AppMessage keys 10098–10114 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3, SETTING_MOON_PHASE; phone-only SETTING_CALENDAR_SHOW, SETTING_CALENDAR_OTHER, SETTING_ALARM_SHOW, SETTING_ALARM_COLOR, SETTING_ALARM_PLACE) 10112 SETTING_FLICK_RANGES, 10113 WELCOME_UNTIL (u32 epoch s), 10114 SETTING_WELCOME (phone-only) (bits 0-4 = 12/18/24/36/48 h; settings field flick_ranges appended). SETTING_CALENDAR_SOURCE_1..3 are only read for migration. Event colour 16 = grey (other calendars).
 - WEATHER_OUTLOOK is 12 bytes: type, kind, bft, days, start (u32 LE), end (u32 LE). Type 5 (temperature change): kind = tomorrow's high as int8 in the user's unit, days = 1 for °F.
-- Weather persist version 8.
+- Weather persist version 8. New persist key 13: welcome end time.
+- `DEMO_WELCOME=Berlin` shows the welcome in demo builds.
 - AppMessage keys PHONE_ALARM_TIME (10095) and SETTING_PHONE_ALARM (10096) removed; the settings field and storage key stay reserved.
 - Manifest permissions: Location, Calendar, Internet (weather provider domains only).
 - Demo scenarios now mark only their 36 filled hours as valid, which removes the spike at the right edge of the chart. `DEMO_DARK=1` builds a demo in the dark theme.

@@ -67,6 +67,8 @@ def build(ctx):
 		ctx.set_group(ctx.env.PLATFORM_NAME)
 		if demo_scenario:
 			ctx.env.append_value('CFLAGS', ['-DDEMO_SCENARIO=' + demo_scenario])
+			if os.environ.get('DEMO_WELCOME'):  # 1.0.0: "Welcome to <city>" screenshots
+				ctx.env.append_value('CFLAGS', ['-DDEMO_WELCOME="' + os.environ['DEMO_WELCOME'] + '"'])
 			if os.environ.get('DEMO_DARK'):  # 4.1.0: dark theme screenshots
 				ctx.env.append_value('CFLAGS', ['-DDEMO_DARK=1'])
 		app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)

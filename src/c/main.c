@@ -166,6 +166,7 @@ static void prv_relayout_graph_stack(void);
 static void prv_update_steps(void);
 static void prv_update_sleep(void);
 static void prv_apply_timeline_events(DictionaryIterator *iter);
+static time_t s_welcome_until; /* 1.0.0: "Welcome to <city>" until then */
 
 #if defined(PBL_HEALTH)
 static void prv_health_event_handler(HealthEventType event, void *context) {
@@ -500,6 +501,12 @@ static void prv_push_weather_to_layers(struct tm *now) {
 	                    lo, v->temp, v->appar, current_hour,
 	                    hours_remaining);
 	time_layer_set_city(s_time_layer, s_weather.city_name);
+#if defined(DEMO_SCENARIO) && defined(DEMO_WELCOME)
+	time_layer_set_city(s_time_layer, DEMO_WELCOME);
+	time_layer_set_welcome_until(s_time_layer, time(NULL) + 3600);
+#else
+	time_layer_set_welcome_until(s_time_layer, s_welcome_until);
+#endif
 	time_layer_set_outlook(s_time_layer, expired ? NULL : &s_weather.outlook);
 	temp_layer_set_sky(s_temp_layer, v->precip, rise_min, set_min);
 	event_layer_set_bft(s_event_layer, v->bft);
@@ -964,6 +971,15 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
 		s_weather.city_name[sizeof(s_weather.city_name) - 1] = '\0';
 	}
 
+	t = dict_find(iter, MESSAGE_KEY_WELCOME_UNTIL); /* 1.0.0 */
+	if (t) {
+		s_welcome_until = (time_t)settings_tuple_int(t);
+		if (s_welcome_until > 0)
+			persist_write_int(STORAGE_KEY_WELCOME_UNTIL, (int32_t)s_welcome_until);
+		else if (persist_exists(STORAGE_KEY_WELCOME_UNTIL))
+			persist_delete(STORAGE_KEY_WELCOME_UNTIL);
+	}
+
 	prv_apply_timeline_events(iter);
 
 	Tuple *ft = dict_find(iter, MESSAGE_KEY_WEATHER_FETCH_TIME);
@@ -1359,6 +1375,8 @@ static void prv_window_unload(Window *window) {
 static void init(void) {
 	setlocale(LC_ALL, ""); // Use watch system locale for date formatting
 	settings_init();
+	if (persist_exists(STORAGE_KEY_WELCOME_UNTIL))
+		s_welcome_until = (time_t)persist_read_int(STORAGE_KEY_WELCOME_UNTIL);
 
 	// Restore persisted weather before anything renders
 	memset(&s_weather, 0, sizeof(s_weather));
