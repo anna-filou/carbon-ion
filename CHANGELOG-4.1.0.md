@@ -1,0 +1,46 @@
+## Carbon Ion 4.1.0 (draft, unreleased)
+
+Changes since 4.0.0. The version number is not bumped yet.
+
+## Watchface (Pebble Time 2)
+
+**Weather line above the clock**
+- Shows, in order of priority: precipitation now ("Rain for 2h"), precipitation coming ("Rain in 3h", "Rain tomorrow"), strong wind ("7 Bft in 3h"), or "Dry for 7d".
+- After a separator, a calendar icon and the time to the next event ("3h"), if an event starts within 12 hours.
+
+**Line below the clock**
+- Date on the left ("Mon 15" by default), steps in the middle, last night's sleep on the right.
+
+**New meteogram**
+- The temperature line is Sunset Orange and the feels-like line is dashed. There is no temperature infill.
+- The chance of precipitation is drawn as a line over a solid fill.
+- Night is cross-hatched. Hour labels are shown every 3 hours (setting: Show hours). The now line is 1 px wide, and the past is one shade dimmer.
+- Rain bars: the height shows the amount, and the colour shows the chance in 3 tiers (new default "Amount + colour probability").
+
+**Wind in Beaufort**
+- New setting: Strong wind Off / 5 / 6 / 7 / 8 Bft (default 6), based on sustained wind.
+- The wind row shows the Beaufort number: yellow, Melon above 7 Bft.
+
+**Theme: Auto**
+- Light from sunrise to sunset, dark at night. Dark when there is no weather data.
+
+**Other**
+- Range labels show hours ahead and past: 12h·2h, 18h·2h, 24h·3h, 36h·5h, 48h·6h.
+- Quiet Time icon: outlined speaker with an X.
+- No dark reds on the dark theme: the missing-data line, battery markers at 5 and 0 %, the needle on other models and red calendar markers now use Sunset Orange or Melon.
+- The phone alarm marker is no longer shown on Pebble Time 2.
+
+## Android / phone
+
+- Calendar events come from the Pebble app's calendar source (plugin `calendar/event`). On older Pebble apps no events are shown. The ICS URL option was removed. See `docs/ics-calendar.md` for how it worked and how to restore it.
+- Calendar rows filter by calendar name. A blank name matches every calendar not listed in another row.
+- The 7-day outlook uses Open-Meteo daily data when the chosen provider has no daily forecast.
+- Every provider now sends sustained wind.
+
+## Technical
+
+- New AppMessage keys 10098–10105 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3).
+- WEATHER_OUTLOOK is 12 bytes: type, kind, bft, days, start (u32 LE), end (u32 LE).
+- Weather persist version 8.
+- Manifest permissions: Location, Calendar, Internet (weather provider domains).
+- Demo scenarios now mark only their 36 filled hours as valid, which removes the spike at the right edge of the chart. `DEMO_DARK=1` builds a demo in the dark theme.

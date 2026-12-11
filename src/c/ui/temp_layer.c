@@ -71,7 +71,7 @@ static void prv_draw_needle(GContext *ctx, int graph_x, int graph_w, int lh, boo
 	if (needle_mode == NEEDLE_BOTH || needle_mode == NEEDLE_BELOW) {
 		int x_now = graph_now_x(graph_x, graph_w);
 #if defined(PBL_COLOR)
-		graphics_context_set_fill_color(ctx, GColorRed);
+		graphics_context_set_fill_color(ctx, is_light ? GColorRed : GColorSunsetOrange);
 #else
 		graphics_context_set_fill_color(ctx, is_light ? GColorBlack : GColorWhite);
 #endif

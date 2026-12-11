@@ -294,6 +294,9 @@ static GColor prv_span_color(const EventSpan *span) {
 	 * prv_fog_second() (see there). */
 	if (span->kind == EVENT_KIND_FOG)
 		return GColorDarkGray;
+	/* 4.1.0: no pure red on black for thin lines. */
+	if (span->kind == EVENT_KIND_MISSING)
+		return light ? GColorRed : GColorSunsetOrange;
 	/* 3.1.2: wind is green (was violet), apart from thunder tan, snow blue,
 	 * tornado orange and the blue/teal rain colours. */
 	/* 4.1.0: wind yellow, Melon above 7 Bft (no dark reds on the dark

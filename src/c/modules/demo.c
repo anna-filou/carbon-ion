@@ -147,25 +147,28 @@ typedef struct {
 	    fetch_offset_hours; // hours in the past the fetch occurred (0 = now)
 } DemoScenario;
 
+/* The demo tables cover 12 h past + 24 h ahead; the rest is zero. */
+#define DEMO_HOURS 36
+
 static const DemoScenario s_scenarios[6] = {
     // 1 — TEMPERATE: May 28, 10am, current=67°F, high=73, low=54
     {67, 73, 54, 1, 5, 19, s_temp_1, s_appar_1, s_precip_1, s_cloud_1, s_wmo_1,
-     "Chicago", "CDT", WEATHER_HOURLY_COUNT, 0},
+     "Chicago", "CDT", DEMO_HOURS, 0},
     // 2 — STORMY: Jul 15, 2pm, current=80°F, high=85, low=68
     {80, 85, 68, 80, 5, 20, s_temp_2, s_appar_2, s_precip_2, s_cloud_2, s_wmo_2,
-     "Chicago", "CDT", WEATHER_HOURLY_COUNT, 0},
+     "Chicago", "CDT", DEMO_HOURS, 0},
     // 3 — BLIZZARD: Jan 7, 8am, current=10°F, high=14, low=7
     {10, 14, 7, 73, 7, 16, s_temp_3, s_appar_3, s_precip_3, s_cloud_3, s_wmo_3,
-     "Chicago", "CST", WEATHER_HOURLY_COUNT, 0},
+     "Chicago", "CST", DEMO_HOURS, 0},
     // 4 — TORNADO: Apr 7, 11am, current=75°F, high=76, low=53
     {75, 76, 53, 65, 6, 19, s_temp_4, s_appar_4, s_precip_4, s_cloud_4, s_wmo_4,
-     "Chicago", "CDT", WEATHER_HOURLY_COUNT, 0},
+     "Chicago", "CDT", DEMO_HOURS, 0},
     // 5 — PARTIAL: same as temperate but only first 12 hours valid
     {67, 73, 54, 1, 5, 19, s_temp_1, s_appar_1, s_precip_1, s_cloud_1, s_wmo_1,
      "Chicago", "CDT", 12, 0},
     // 6 — DISCONNECTED: temperate data but fetch was 25h ago, fully expired
     {67, 73, 54, 1, 5, 19, s_temp_1, s_appar_1, s_precip_1, s_cloud_1, s_wmo_1,
-     "Chicago", "CDT", WEATHER_HOURLY_COUNT, 25},
+     "Chicago", "CDT", DEMO_HOURS, 25},
 };
 
 void demo_data_load(WeatherData *weather, Settings *settings) {

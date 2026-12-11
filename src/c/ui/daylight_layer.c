@@ -177,7 +177,7 @@ static GColor prv_event_color(uint8_t id, bool is_light) {
 	switch (id) {
 	case 1: return GColorBlue;
 	case 2: return GColorGreen;
-	case 3: return GColorRed;
+	case 3: return is_light ? GColorRed : GColorMelon;
 	case 4: return GColorOrange;
 	case 5: return GColorPurple;
 	case 6: return GColorYellow;
@@ -324,8 +324,9 @@ static void prv_draw_battery(const DrawCtx *d, DaylightLayer *dl) {
 	 * barely visible on white). */
 	GColor batt_y = is_light ? GColorChromeYellow : GColorYellow;
 	GColor batt_o = is_light ? GColorWindsorTan : GColorOrange;
-	GColor batt_r = GColorRed;
-	GColor batt_e = is_light ? GColorDarkCandyAppleRed : GColorFolly; /* 0 %, as in 3.3.0 */
+	/* 4.1.0: no dark reds (hard to see on the watch). */
+	GColor batt_r = is_light ? GColorRed : GColorSunsetOrange;
+	GColor batt_e = is_light ? GColorRed : GColorMelon; /* 0 % */
 #else
 	GColor fg = is_light ? GColorBlack : GColorWhite;
 	GColor batt_y = fg, batt_o = fg, batt_r = fg, batt_e = fg;
@@ -524,7 +525,7 @@ static void prv_draw_needle(const DrawCtx *d) {
 	if (!(needle_mode == NEEDLE_BOTH || needle_mode == NEEDLE_ABOVE))
 		return;
 #if defined(PBL_COLOR)
-	GColor c = GColorRed;
+	GColor c = d->is_light ? GColorRed : GColorSunsetOrange;
 #else
 	GColor c = d->is_light ? GColorBlack : GColorWhite;
 #endif
