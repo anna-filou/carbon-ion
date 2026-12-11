@@ -13,14 +13,14 @@ canvas{image-rendering:pixelated;width:600px;height:684px;border-radius:18px;dis
 ul{margin:8px 0 0;padding-left:18px;color:#bbb;max-width:600px}
 li{margin:2px 0}
 </style></head><body>
-<h2 style="margin:0 0 14px;color:#fff;font-size:18px">Weather line above the clock, spread info line below (Gothic 18 Bold)</h2>
+<h2 style="margin:0 0 14px;color:#fff;font-size:18px">Wind as a timeline event with its Beaufort number; next rain above the clock</h2>
 <div id="grid" style="display:grid;grid-template-columns:repeat(2,600px);gap:28px 40px"></div>
 <div class="small" id="ones" style="gap:12px"></div>
 <ul>
- <li>Top: max wind today in Beaufort, then the next precipitation: type icon + "in 4h", "Tomorrow", "in 2 d", or "Dry for 3 d"</li>
- <li>Wind icon white; rain/drizzle icon Picton Blue; thunderstorm icon Yellow (same colours as the timeline events)</li>
- <li>Bottom: date left-aligned, steps centred, sleep right-aligned</li>
- <li>City name and condition icon removed. Rain chart back to 25 px; event row 16 px for the bigger icons</li>
+ <li>Wind span on the event row (like fog): green range line + wind icon + <b>Beaufort number</b> (Gothic 18 Bold, same green)</li>
+ <li>The number is the strongest wind inside that span; no span is drawn when it's calm</li>
+ <li>Above the clock: only the next precipitation (icon + "in 4h", "Tomorrow", "in 2 d", or "Dry for 3 d")</li>
+ <li>Bottom: date left, steps centre, sleep right (Gothic 18 Bold)</li>
 </ul>
 <script>
 const W=200,H=228;
@@ -105,7 +105,7 @@ const G18=GCAP[18];
 
 function weatherLine(ctx,top,S){
   const cap=G18,w=700,gi=6;
-  const segs=[['wind'],['g',4],['t',S.bft+' Bft'],['sep']];
+  const segs=[];
   if(S.icon){segs.push(['ico',S.icon,S.iconCol],['g',3]);}
   segs.push(['t',S.text]);
   const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?13:s[0]=='g'?s[1]:s[0]=='wind'?12:18;
@@ -147,9 +147,14 @@ function face(ctx,S){
   rect(ctx,NOW-2,0,5,1,P_.red);rect(ctx,NOW,0,1,ly+7,P_.red);
   // event row
   const eY=rY+P.rainH,ecy=eY+Math.floor(P.evH/2);
+  if(S.fogSpan){const [a,b]=S.fogSpan,x1=hx(a),x2=hx(b);
+    line2(ctx,x1,x2,ecy);for(let y=ecy-3;y<=ecy+3;y++){px(ctx,x1,y,P_.lg);px(ctx,x2,y,P_.lg);}
+    const gx=Math.round((x1+x2)/2);rect(ctx,gx-8,ecy-6,17,13,'#000');fog(ctx,gx,ecy-1,true);}
   if(S.windSpan){const [a,b]=S.windSpan,x1=hx(a),x2=hx(b),c='#55ff55';
     rect(ctx,x1,ecy,x2-x1,1,c);rect(ctx,x1,ecy-3,1,7,c);rect(ctx,x2,ecy-3,1,7,c);
-    const gx=Math.round((x1+x2)/2);rect(ctx,gx-8,ecy-6,16,13,'#000');mask(ctx,WIND,12,gx-6,ecy-5,c);}
+    const n=String(S.bft),nw=tw(n,700,GCAP[18]),gw=12+3+nw,gx=Math.round((x1+x2)/2-gw/2);
+    rect(ctx,gx-3,ecy-7,gw+6,15,'#000');mask(ctx,WIND,12,gx,ecy-5,c);
+    txt(ctx,n,{weight:700,cap:GCAP[18],x:gx+15,top:ecy-6,color:c});}
   if(S.bolt!=null){mask(ctx,BOLT,9,hx(S.bolt)-4,ecy-6,'#ffff00');}
   // time block
   const tb=eY+P.evH;
@@ -172,12 +177,13 @@ function face(ctx,S){
   lab('13',GCAP[18],0);lab('11',GCAP[24],1);lab('7',GCAP[18],2);
 }
 const SC=[
- {title:'Drizzle later today',bft:3,icon:0xF62F,iconCol:'#55aaff',text:'Drizzle in 4h',
-  cloud:h=>h>1.5,rain:h=>h>=4&&h<10?[.15,.3,.35,.3,.2,.1][h-4]:0},
- {title:'Dry spell',bft:0,icon:null,text:'Dry for 3 d',cloud:h=>h>13&&h<17,rain:()=>0},
- {title:'Windy, storm tomorrow (dry today)',bft:6,icon:0xF611,iconCol:'#ffff00',text:'Tomorrow',
-  cloud:h=>h>9,rain:h=>h>=17?.5+.2*(h-17):0,windSpan:[2,12],bolt:18},
- {title:'Rain in a couple of days',bft:2,icon:0xF4B7,iconCol:'#55aaff',text:'Rain in 2 d',cloud:h=>h<3||h>15,rain:()=>0},
+ {title:'Drizzle later, windy afternoon',bft:5,icon:0xF62F,iconCol:'#55aaff',text:'Drizzle in 4h',
+  cloud:h=>h>1.5,rain:h=>h>=4&&h<10?[.15,.3,.35,.3,.2,.1][h-4]:0,windSpan:[1,9]},
+ {title:'Dry and calm',icon:null,text:'Dry for 3 d',cloud:h=>h>13&&h<17,rain:()=>0},
+ {title:'Gale now, storm tomorrow (dry today)',bft:8,icon:0xF611,iconCol:'#ffff00',text:'Tomorrow',
+  cloud:h=>h>9,rain:h=>h>=17?.5+.2*(h-17):0,windSpan:[-3,11],bolt:18},
+ {title:'Morning fog, breezy evening',bft:4,icon:0xF4B7,iconCol:'#55aaff',text:'Rain in 2 d',
+  cloud:h=>h<3||h>15,rain:()=>0,fogSpan:[-4,3],windSpan:[7,15]},
 ];
 Promise.all(['400 20px G','700 20px G'].map(f=>document.fonts.load(f))).then(()=>document.fonts.load('20px I','')).then(()=>{
   const grid=document.getElementById('grid'),ones=document.getElementById('ones');
