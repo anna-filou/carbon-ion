@@ -143,21 +143,19 @@ check('Settings struct: event_hide, rain_height, cloud_thick, leading_zero, phon
 		[dashed.length, (tempC.match(/for \(int i = 1; show_apt && i <= total_hours; i\+\+\)/g) || []).length, /bool show_apt = !settings_get\(\)->feels_like_off;/.test(tempC), /if \(!show_apt\)\n\t\t\tcontinue;\n\t\tif \(apt\[i\] < t_min\)/.test(tempC)],
 		[2, 2, true, true]);
 })();
-/* ---- 3.3.0: next phone alarm (Android companion app, PebbleKit Android 2) ---- */
+/* ---- 1.0.0: no companion app (phone alarm removed); 2 h / 3 h refresh ---- */
 (function () {
 	var pkgJ = require('../package.json').pebble, app = require('../appinfo.json');
-	check('3.3.0: PHONE_ALARM_TIME 10095 / SETTING_PHONE_ALARM 10096 in package.json and appinfo.json',
-		[pkgJ.messageKeys.PHONE_ALARM_TIME, pkgJ.messageKeys.SETTING_PHONE_ALARM, app.messageKeys.PHONE_ALARM_TIME, app.appKeys.SETTING_PHONE_ALARM], [10095, 10096, 10095, 10096]);
-	check('3.3.0: companionApp (Android, optional) identical in package.json and appinfo.json',
-		[JSON.stringify(pkgJ.companionApp), pkgJ.companionApp.android.required, pkgJ.companionApp.android.apps[0].package],
-		[JSON.stringify(app.companionApp), false, 'com.nilsreichhard.carbonion.widget']);
-	check('3.3.0: phone alarm toggle default on; off sends 0',
-		[settings.buildSettingsDict({}).SETTING_PHONE_ALARM, settings.buildSettingsDict({ SETTING_PHONE_ALARM: true }).SETTING_PHONE_ALARM,
-		 settings.buildSettingsDict({ SETTING_PHONE_ALARM: false }).SETTING_PHONE_ALARM, settings.buildSettingsDict({ SETTING_PHONE_ALARM: 'false' }).SETTING_PHONE_ALARM,
-		 settings.weatherSettingsChanged({ SETTING_PHONE_ALARM: true }, { SETTING_PHONE_ALARM: false })], [1, 1, 0, 0, false]);
 	var cfgSrc = require('fs').readFileSync(__dirname + '/../src/pkjs/config.js', 'utf8');
-	check('3.3.0: Clay toggle and "Mon, Jan 15" date option',
-		[/"messageKey": "SETTING_PHONE_ALARM",\s*"label": "Show next phone alarm \(Android companion app\)"[\s\S]*?"defaultValue": true/.test(cfgSrc), /"value": "%a, %b %d"/.test(cfgSrc)], [true, true]);
+	check('1.0.0: no companionApp, no phone alarm keys or setting',
+		[pkgJ.companionApp, app.companionApp, pkgJ.messageKeys.PHONE_ALARM_TIME, app.messageKeys.SETTING_PHONE_ALARM,
+		 'SETTING_PHONE_ALARM' in settings.buildSettingsDict({}), /SETTING_PHONE_ALARM/.test(cfgSrc)],
+		[undefined, undefined, undefined, undefined, false, false]);
+	check('1.0.0: "Mon, Jan 15" date option kept', /"value": "%a, %b %d"/.test(cfgSrc), true);
+	check('1.0.0: refresh 2 h and 3 h accepted',
+		[settings.buildSettingsDict({ SETTING_FETCH_INTERVAL: '120' }).SETTING_FETCH_INTERVAL, settings.buildSettingsDict({ SETTING_FETCH_INTERVAL: 180 }).SETTING_FETCH_INTERVAL,
+		 /"value": 120[\s\S]*"value": 180/.test(cfgSrc), /interval == 120 \|\| interval == 180/.test(require('fs').readFileSync(__dirname + '/../src/c/modules/settings.c', 'utf8'))],
+		[120, 180, true, true]);
 })();
 check('Watch event-flag key matches package.json', (/KEY_SETTING_EVENT_FLAGS MESSAGE_KEY_SETTING_EVENT_FLAGS\b/.test(setSrc) ? pkg.pebble.messageKeys.SETTING_EVENT_FLAGS : -1), pkg.pebble.messageKeys.SETTING_EVENT_FLAGS);
 

@@ -10,17 +10,6 @@
   "watchapp": {
     "watchface": true
   },
-  "companionApp": {
-    "android": {
-      "url": "https://github.com/nilsreichhard/carbon-ion",
-      "required": false,
-      "apps": [
-        {
-          "package": "com.nilsreichhard.carbonion.widget"
-        }
-      ]
-    }
-  },
   "capabilities": [
     "location",
     "configurable"
@@ -117,8 +106,6 @@
     "SETTING_CLOUD_THICK": 10092,
     "WEATHER_CLOUD_THICK": 10093,
     "SETTING_LEADING_ZERO": 10094,
-    "PHONE_ALARM_TIME": 10095,
-    "SETTING_PHONE_ALARM": 10096,
     "SETTING_FEELS_LIKE": 10097,
     "SETTING_WIND_BFT": 10098,
     "WEATHER_WIND_BFT": 10099,
@@ -260,8 +247,6 @@
     "SETTING_CLOUD_THICK": 10092,
     "WEATHER_CLOUD_THICK": 10093,
     "SETTING_LEADING_ZERO": 10094,
-    "PHONE_ALARM_TIME": 10095,
-    "SETTING_PHONE_ALARM": 10096,
     "SETTING_FEELS_LIKE": 10097,
     "SETTING_WIND_BFT": 10098,
     "WEATHER_WIND_BFT": 10099,

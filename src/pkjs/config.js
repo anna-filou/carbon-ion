@@ -177,6 +177,14 @@ module.exports = [
 					{
 						"label": "Every 60 min",
 						"value": 60
+					},
+					{
+						"label": "Every 2 hours",
+						"value": 120
+					},
+					{
+						"label": "Every 3 hours",
+						"value": 180
 					}
 				]
 			},
@@ -1262,13 +1270,6 @@ module.exports = [
 			{
 				"type": "heading",
 				"defaultValue": "Advanced"
-			},
-			{
-				"type": "toggle",
-				"messageKey": "SETTING_PHONE_ALARM",
-				"label": "Show next phone alarm (Android companion app)",
-				"description": "Shows your phone's next alarm after the date, e.g. \u23f0 Mon 05:55. Needs the Carbon Weather Android companion app; iPhones cannot share their alarms.",
-				"defaultValue": true
 			},
 			{
 				"type": "toggle",

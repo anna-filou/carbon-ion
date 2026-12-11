@@ -154,7 +154,6 @@ typedef enum {
 #define KEY_SETTING_RAIN_HEIGHT MESSAGE_KEY_SETTING_RAIN_HEIGHT /* 2.9.6: RainHeightMode */
 #define KEY_SETTING_CLOUD_THICK MESSAGE_KEY_SETTING_CLOUD_THICK /* 3.0.0: CloudThicknessMode */
 #define KEY_SETTING_LEADING_ZERO MESSAGE_KEY_SETTING_LEADING_ZERO /* 3.0.3: LeadingZeroMode */
-#define KEY_SETTING_PHONE_ALARM MESSAGE_KEY_SETTING_PHONE_ALARM /* 3.3.0: show the phone alarm on the date line */
 #define KEY_SETTING_FEELS_LIKE MESSAGE_KEY_SETTING_FEELS_LIKE /* 4.0.0: show the feels-like line (1 = on, default) */
 #define KEY_SETTING_SHOW_HOURS MESSAGE_KEY_SETTING_SHOW_HOURS /* 4.1.0: hour labels under the chart (1 = on, default) */
 #define KEY_SETTING_MOON_PHASE MESSAGE_KEY_SETTING_MOON_PHASE /* 4.1.0: 1 = moon phase at midnight, 0 = crescent (default) */
@@ -228,8 +227,8 @@ typedef struct {
 	                                      * when an older blob's tail padding covers it */
 	uint8_t leading_zero;                /* 3.0.3: LeadingZeroMode (0 = auto); 0 also from
 	                                      * older blobs (shorter, or tail padding) */
-	uint8_t phone_alarm_off;             /* 3.3.0: 1 hides the phone alarm; 0 (default,
-	                                      * also from older blobs) shows it */
+	uint8_t phone_alarm_off;             /* 3.3.0, unused since 1.0.0 (companion app
+	                                      * removed); kept for the blob layout */
 	uint8_t feels_like_off;              /* 4.0.0: 1 hides the feels-like line; 0 (default,
 	                                      * also from older blobs / tail padding) shows it */
 	uint8_t theme_auto;                  /* 4.1.0: 1 = light from sunrise to sunset; light_theme

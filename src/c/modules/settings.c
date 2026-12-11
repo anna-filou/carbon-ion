@@ -303,7 +303,7 @@ void settings_apply_from_message(DictionaryIterator *iter) {
 	t = dict_find(iter, MESSAGE_KEY_SETTING_FETCH_INTERVAL);
 	if (t) {
 		int interval = settings_tuple_int(t);
-		if (interval == 15 || interval == 30 || interval == 60) {
+		if (interval == 15 || interval == 30 || interval == 60 || interval == 120 || interval == 180) {
 			s_settings.fetch_interval_min = (uint8_t)interval;
 		}
 	}
@@ -483,10 +483,6 @@ void settings_apply_from_message(DictionaryIterator *iter) {
 		int v = settings_tuple_int(t);
 		s_settings.leading_zero = (v == LEADING_ZERO_ON || v == LEADING_ZERO_OFF) ? (uint8_t)v : LEADING_ZERO_AUTO;
 	}
-
-	t = dict_find(iter, KEY_SETTING_PHONE_ALARM); /* 3.3.0 */
-	if (t)
-		s_settings.phone_alarm_off = settings_tuple_int(t) == 0 ? 1 : 0;
 
 	t = dict_find(iter, KEY_SETTING_FEELS_LIKE); /* 4.0.0 */
 	if (t)

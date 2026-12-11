@@ -61,7 +61,7 @@ function getFetchIntervalMin() {
 		if (raw) {
 			var s = JSON.parse(raw);
 			var interval = parseInt(s.SETTING_FETCH_INTERVAL, 10);
-			if (interval === 15 || interval === 30 || interval === 60) {
+			if ([15, 30, 60, 120, 180].indexOf(interval) >= 0) {
 				return interval;
 			}
 		}
@@ -428,7 +428,7 @@ function buildSettingsDict(rawSettings) {
 	}
 
 	var fetchInterval = extractInt(rawSettings['SETTING_FETCH_INTERVAL']);
-	if (fetchInterval === 15 || fetchInterval === 30 || fetchInterval === 60) {
+	if ([15, 30, 60, 120, 180].indexOf(fetchInterval) >= 0) {
 		dict['SETTING_FETCH_INTERVAL'] = fetchInterval;
 	}
 
@@ -534,8 +534,6 @@ function buildSettingsDict(rawSettings) {
 	/* 3.0.3: leading zero (0 auto, 1 on, 2 off); watch-side only, no refetch. */
 	var lz = extractInt(rawSettings['SETTING_LEADING_ZERO']);
 	dict['SETTING_LEADING_ZERO'] = lz === 1 || lz === 2 ? lz : 0;
-	/* 3.3.0: phone alarm on the date line (default on); watch-side only, no refetch. */
-	dict['SETTING_PHONE_ALARM'] = extractBool(rawSettings['SETTING_PHONE_ALARM']) === 0 ? 0 : 1;
 	/* 4.0.0: feels-like line on the temperature chart (default on); watch-side only, no refetch. */
 	dict['SETTING_FEELS_LIKE'] = extractBool(rawSettings['SETTING_FEELS_LIKE']) === 0 ? 0 : 1;
 	/* 4.1.0: hour labels under the chart and sleep on the date line (default on). */

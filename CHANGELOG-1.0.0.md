@@ -36,7 +36,6 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - Range labels show hours ahead and past: 12h·2h, 18h·2h, 24h·3h, 36h·5h, 48h·6h.
 - Quiet Time icon: outlined speaker with an X.
 - No dark reds on the dark theme: the missing-data line, battery markers at 5 and 0 %, the needle on other models and red calendar markers now use Sunset Orange or Melon.
-- The phone alarm marker is no longer shown on Pebble Time 2.
 
 ## Watchface (Pebble Round 2)
 
@@ -46,12 +45,14 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - Hours with both snow and strong wind show the wind, as on Pebble Time 2.
 - The rest of the round face is unchanged.
 
-## Android / phone
+## Phone and settings
 
 - Calendar events come from the Pebble app's calendar source (plugin `calendar/event`). On older Pebble apps no events are shown. The ICS URL option was removed. See `docs/ics-calendar.md` for how it worked and how to restore it.
 - Calendar settings: a "Show calendar events" toggle, then up to 3 calendars by name, each with its own colour and position (Calendar 2 and 3 appear once the one above has a name). No names: every calendar. "Other calendars" adds the unnamed ones in grey. Older row settings are converted on first run.
 - All-day events are skipped: they drew as a block over the whole day and showed as the "next event" at midnight.
-- The next alarm is its own toggle (Alarm section) with colour and position, independent of calendar events.
+- The next alarm is its own toggle (Alarm section) with colour and position, independent of calendar events. It shows the watch's own next alarm (built-in Alarms app).
+- The Android companion app is gone, and with it the phone alarm on the date line and the "exchange messages with the companion app" permission.
+- Refresh every 2 or 3 hours, besides 15, 30 and 60 min.
 - The 7-day outlook uses Open-Meteo daily data when the chosen provider has no daily forecast.
 - Every provider now sends sustained wind.
 
@@ -60,5 +61,6 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - New AppMessage keys 10098–10111 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3, SETTING_MOON_PHASE; phone-only SETTING_CALENDAR_SHOW, SETTING_CALENDAR_OTHER, SETTING_ALARM_SHOW, SETTING_ALARM_COLOR, SETTING_ALARM_PLACE). SETTING_CALENDAR_SOURCE_1..3 are only read for migration. Event colour 16 = grey (other calendars).
 - WEATHER_OUTLOOK is 12 bytes: type, kind, bft, days, start (u32 LE), end (u32 LE). Type 5 (temperature change): kind = tomorrow's high as int8 in the user's unit, days = 1 for °F.
 - Weather persist version 8.
+- AppMessage keys PHONE_ALARM_TIME (10095) and SETTING_PHONE_ALARM (10096) removed; the settings field and storage key stay reserved.
 - Manifest permissions: Location, Calendar, Internet (weather provider domains).
 - Demo scenarios now mark only their 36 filled hours as valid, which removes the spike at the right edge of the chart. `DEMO_DARK=1` builds a demo in the dark theme.
