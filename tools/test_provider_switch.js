@@ -69,7 +69,7 @@ function invariants(K, b, tag) {
 	['SETTING_FETCH_INTERVAL', 'SETTING_FORECAST_HOURS', 'SETTING_CLOUD_DISPLAY_MODE', 'SETTING_THUNDER_LEVEL', 'SETTING_FOG_LEVEL'].forEach(function (k) {
 		if (!optOk(K[k], K[k].get())) bad.push(k + ' value not an enabled option');
 	});
-	if (K.SETTING_WIND_GUST && K.SETTING_WIND_GUST.visible !== (c.gust !== false)) bad.push('gust visibility');
+	if (K.SETTING_WIND_BFT && K.SETTING_WIND_BFT.visible !== (c.gust !== false)) bad.push('wind visibility');
 	if (K.SETTING_EVENT_TORNADO && K.SETTING_EVENT_TORNADO.visible !== (c.tornado !== false)) bad.push('tornado visibility');
 	if (K.SETTING_CLOUD_THICK.enabled !== (c.thick !== false) || !K.SETTING_CLOUD_THICK.visible) bad.push('cloud thickness enabled/visible');
 	return bad;

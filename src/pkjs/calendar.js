@@ -1,146 +1,114 @@
 /**
- * Carbon Ion — calendar (ICS fetch, alarm rows, event window and cache)
- * (split out of index.js in 2.8.2; behaviour unchanged)
+ * Carbon Ion — calendar events for the timeline and the line above the clock.
+ *
+ * 4.1.0: events come from the Pebble app's calendar plugin
+ * (Pebble.subscribeToSource, category "calendar", item "event"): the phone's
+ * own calendars, no links. Older Pebble apps have no such source; the face
+ * then shows no calendar events. The ICS link reader this replaced is
+ * described in docs/ics-calendar.md.
+ *
+ * Calendar rows in the settings: a calendar name (blank = every calendar
+ * not named in another row), a colour and a place on the track; or "Next
+ * alarm" (packAlarmRows). The plugin has no colour per calendar.
  *
  * @license GPL-3.0-or-later
  */
 var C = require('./constants');
 var eventLog = require('./eventlog');
-var net = require('./net');
 var settings = require('./settings');
-var ics = require('./ics');
 var MAX_TIMELINE_EVENTS = C.MAX_TIMELINE_EVENTS;
 var getStringSetting = settings.getStringSetting, getBoolSetting = settings.getBoolSetting;
 var readClaySettings = settings.readClaySettings, getForecastHoursFromSettings = settings.getForecastHoursFromSettings;
-var maskUrl = net.maskUrl, retryXhr = net.retryXhr;
 
-/* http:// and webcal:// are fetched over https (phones block plain http);
- * log it once per URL so a failing http-only server is explainable (2.8.5). */
-var s_httpsLogged = {};
-function normalizeCalendarUrl(url) {
-	var out = ics.normalizeUrl(url);
-	if (/^http:\/\//i.test(String(url || '').trim()) && !s_httpsLogged[out]) {
-		s_httpsLogged[out] = true;
-		eventLog.log('cal_https', 'http calendar URL fetched over https');
-	}
-	return out;
-}
+var EVENTS_KEY = 'cached_plugin_events';
+var SOURCE_LIMIT = 30;          /* soonest events asked of the plugin */
+var ROWS = 3;
+var ROW_COLOR_DEFAULTS = [1, 7, 2];
 
 /** Timed events nearest/overlapping now first, then all-day; start order. */
-function pickNearestEvents(events, cap) { return ics.pickNearest(events, cap); }
-
-function parseIcsEvents(icsText, maxEvents, windowStart, windowEnd) {
-	return pickNearestEvents(ics.parseEvents(icsText, windowStart, windowEnd), maxEvents);
-}
-
-/**
- * Read the configured calendar ICS URL from Clay settings or cache.
- *
- * @param   {Object} settings
- * @returns {string}
- */
-function sanitizeCalendarUrlSetting(settings, key, cacheKey) {
-	var raw = getStringSetting(settings, key, '');
-	var url = normalizeCalendarUrl(raw);
-	if (url && url !== '[object Object]') return url;
-
-	var rawSetting = settings ? settings[key] : null;
-	var corrupt = (raw === '[object Object]') ||
-		(rawSetting !== null && rawSetting !== undefined &&
-			typeof rawSetting === 'object');
-	if (corrupt) {
-		try {
-			var cached = localStorage.getItem(cacheKey);
-			if (cached && cached !== '[object Object]') {
-				url = normalizeCalendarUrl(cached);
-			}
-		} catch (e) { }
+function pickNearest(events, cap, nowSec) {
+	nowSec = nowSec || Math.floor(Date.now() / 1000);
+	function gap(e) {
+		if (e.start <= nowSec && e.end >= nowSec) return 0;
+		return e.start > nowSec ? e.start - nowSec : nowSec - e.end;
 	}
-	return (url && url !== '[object Object]') ? url : '';
+	function byGap(a, b) { return gap(a) - gap(b); }
+	var timed = events.filter(function (e) { return !e.allDay; }).sort(byGap);
+	var allDay = events.filter(function (e) { return e.allDay; }).sort(byGap);
+	var picked = timed.concat(allDay).slice(0, cap);
+	picked.sort(function (a, b) { return a.start - b.start; });
+	return picked;
 }
 
-function getCalendarColorSetting(settings, key, fallback) {
-	var n = parseInt(getStringSetting(settings, key, String(fallback)), 10);
+function getCalendarColorSetting(s, key, fallback) {
+	var n = parseInt(getStringSetting(s, key, String(fallback)), 10);
 	if (isNaN(n) || n < 0 || n > 15) return fallback;
 	return n;
 }
 
 /** 0=on timeline, 1=above, 2=below */
-function getCalendarPlaceSetting(settings, key, fallback) {
-	var n = parseInt(getStringSetting(settings, key, String(fallback)), 10);
+function getCalendarPlaceSetting(s, key, fallback) {
+	var n = parseInt(getStringSetting(s, key, String(fallback)), 10);
 	if (isNaN(n) || n < 0 || n > 2) return fallback;
 	return n;
 }
 
-/** @returns {{url:string,color:number,place:number,cacheKey:string}[]} */
-function getConfiguredCalendars(settings) {
-	return [
-		{
-			url: sanitizeCalendarUrlSetting(
-				settings, 'SETTING_CALENDAR_ICS_URL', 'cached_calendar_url'
-			),
-			color: getCalendarColorSetting(settings, 'SETTING_CALENDAR_COLOR_1', 1),
-			place: getCalendarPlaceSetting(settings, 'SETTING_CALENDAR_PLACE_1', 0),
-			cacheKey: 'cached_calendar_url',
-		},
-		{
-			url: sanitizeCalendarUrlSetting(
-				settings, 'SETTING_CALENDAR_ICS_URL_2', 'cached_calendar_url_2'
-			),
-			color: getCalendarColorSetting(settings, 'SETTING_CALENDAR_COLOR_2', 7),
-			place: getCalendarPlaceSetting(settings, 'SETTING_CALENDAR_PLACE_2', 0),
-			cacheKey: 'cached_calendar_url_2',
-		},
-		{
-			url: sanitizeCalendarUrlSetting(
-				settings, 'SETTING_CALENDAR_ICS_URL_3', 'cached_calendar_url_3'
-			),
-			color: getCalendarColorSetting(settings, 'SETTING_CALENDAR_COLOR_3', 2),
-			place: getCalendarPlaceSetting(settings, 'SETTING_CALENDAR_PLACE_3', 0),
-			cacheKey: 'cached_calendar_url_3',
-		},
-	].filter(function (c, i) {
-		return !!c.url && !isAlarmRow(settings, i);
-	});
-}
-
 /** Row i (0-based) set to "Next alarm" in Clay. */
-function isAlarmRow(settings, i) {
-	return parseInt(getStringSetting(settings, 'SETTING_CALENDAR_SOURCE_' + (i + 1), '0'), 10) === 1;
+function isAlarmRow(s, i) {
+	return parseInt(getStringSetting(s, 'SETTING_CALENDAR_SOURCE_' + (i + 1), '0'), 10) === 1;
 }
 
 /** Pack per-row alarm info for the watch: byte i = 0x80 | place<<4 | color. */
-function packAlarmRows(settings) {
-	var defs = [1, 7, 2]; /* Clay defaults */
+function packAlarmRows(s) {
 	var v = 0;
-	for (var i = 0; i < 3; i++) {
-		if (!isAlarmRow(settings, i)) continue;
-		var c = getCalendarColorSetting(settings, 'SETTING_CALENDAR_COLOR_' + (i + 1), defs[i]);
-		var p = getCalendarPlaceSetting(settings, 'SETTING_CALENDAR_PLACE_' + (i + 1), 0);
+	for (var i = 0; i < ROWS; i++) {
+		if (!isAlarmRow(s, i)) continue;
+		var c = getCalendarColorSetting(s, 'SETTING_CALENDAR_COLOR_' + (i + 1), ROW_COLOR_DEFAULTS[i]);
+		var p = getCalendarPlaceSetting(s, 'SETTING_CALENDAR_PLACE_' + (i + 1), 0);
 		v |= ((0x80 | (p << 4) | c) << (8 * i));
 	}
 	return v | 0;
 }
 
+function normName(n) { return String(n || '').trim().toLowerCase(); }
 
-function clearCachedTimelineEvents() {
-	try { localStorage.removeItem('cached_timeline_events'); } catch (e) { }
-	clearCalEventCaches();
+/** Calendar rows: [{name (normalised, '' = the rest), color, place}]. */
+function getCalendarRows(s) {
+	var rows = [];
+	for (var i = 0; i < ROWS; i++) {
+		if (isAlarmRow(s, i)) continue;
+		rows.push({
+			name: normName(getStringSetting(s, 'SETTING_CALENDAR_NAME_' + (i + 1), '')),
+			color: getCalendarColorSetting(s, 'SETTING_CALENDAR_COLOR_' + (i + 1), ROW_COLOR_DEFAULTS[i]),
+			place: getCalendarPlaceSetting(s, 'SETTING_CALENDAR_PLACE_' + (i + 1), 0),
+		});
+	}
+	return rows;
+}
+
+/** Row for a calendar name: the row naming it, else the first blank row. */
+function rowFor(rows, calName) {
+	var n = normName(calName), blank = null;
+	for (var i = 0; i < rows.length; i++) {
+		if (rows[i].name && rows[i].name === n) return rows[i];
+		if (!rows[i].name && !blank) blank = rows[i];
+	}
+	return blank;
 }
 
 function getTimelineEventWindow() {
 	var nowSec = Math.floor(Date.now() / 1000);
 	var forecastHours = getForecastHoursFromSettings();
-	var pastHours = Math.floor(forecastHours / 4);
-	/* Wrist-flick cycling can set any range up to 48h (+12h past) on the
-	 * watch; send events covering the widest one. */
+	var pastHours = Math.floor((forecastHours + 4) / 8);
+	/* Wrist-flick cycling can set any range up to 48 h on the watch; send
+	 * events covering the widest one. */
 	try {
 		var cs = JSON.parse(localStorage.getItem('clay-settings') || '{}');
 		var flickOn = getBoolSetting(cs, 'SETTING_WRIST_FLICK', false);
 		var flickRange = getStringSetting(cs, 'SETTING_FLICK_ACTION', '0') !== '1';
 		if (flickOn && flickRange) {
 			forecastHours = 48;
-			pastHours = 12;
+			pastHours = 6;
 		}
 	} catch (e) { }
 	return {
@@ -149,257 +117,125 @@ function getTimelineEventWindow() {
 	};
 }
 
-function readCachedTimelineEvents() {
+/* ---- plugin source ---- */
+
+/* Timestamp property in seconds (a value in ms is scaled down). */
+function stampOf(prop) {
+	var v = prop && prop.timestamp ? Number(prop.timestamp.value) : NaN;
+	if (isNaN(v)) return null;
+	return v > 1e11 ? Math.floor(v / 1000) : Math.floor(v);
+}
+function textOf(prop) {
+	if (!prop) return '';
+	if (prop.shortText && prop.shortText.text !== undefined) return String(prop.shortText.text);
+	if (prop.longText && prop.longText.text !== undefined) return String(prop.longText.text);
+	return '';
+}
+
+/** Plugin instances → [{start, end, allDay, calendar}] (no names or places kept). */
+function parseInstances(instances) {
+	var out = [];
+	(instances || []).forEach(function (inst) {
+		var p = inst && inst.properties;
+		if (!p) return;
+		var start = stampOf(p.starts_at);
+		if (start === null) return;
+		var end = stampOf(p.ends_at);
+		if (end === null || end < start) end = start;
+		out.push({ start: start, end: end, allDay: !!(p.all_day && p.all_day.boolean && p.all_day.boolean.value),
+			calendar: textOf(p.calendar) });
+	});
+	return out;
+}
+
+function readStoredEvents() {
 	try {
-		var cached = localStorage.getItem('cached_timeline_events');
-		if (cached) return JSON.parse(cached);
-	} catch (e) { }
-	return null;
-}
-
-function filterTimelineEventsInWindow(events, windowStart, windowEnd) {
-	var filtered = [];
-	for (var i = 0; i < events.length && filtered.length < MAX_TIMELINE_EVENTS; i++) {
-		var ev = events[i];
-		if (ev.start < windowEnd && ev.end > windowStart) {
-			filtered.push(ev);
-		}
-	}
-	return filtered;
-}
-
-/**
- * Resolve timeline events for the watch.
- *
- * @param {number} timelineEvent  Clay mode (0=off, 1=bar, 2=span)
- * @param {Array|null} parsedEvents  Parsed ICS events, [] on success empty,
- *                                   null when no successful parse this cycle
- * @param {number} windowStart
- * @param {number} windowEnd
- * @param {{hasUrl:boolean, fetchFailed:boolean}=} opts
- * @returns {{start:number,end:number}[]}
- */
-function resolveTimelineEvents(timelineEvent, parsedEvents, windowStart, windowEnd, opts) {
-	opts = opts || {};
-	var hasUrl = !!opts.hasUrl;
-	var fetchFailed = !!opts.fetchFailed;
-
-	if (timelineEvent === 0) {
-		clearCachedTimelineEvents();
-		eventLog.log('cal_off', 'clear');
-		return [];
-	}
-
-	if (parsedEvents && parsedEvents.length > 0) {
-		try {
-			localStorage.setItem(
-				'cached_timeline_events', JSON.stringify(parsedEvents)
-			);
-		} catch (e) { }
-		eventLog.log('cal_ok', 'n=' + parsedEvents.length);
-		return parsedEvents;
-	}
-
-	// Successful fetch/parse with zero events in window: show nothing.
-	if (parsedEvents && parsedEvents.length === 0 && hasUrl && !fetchFailed) {
-		eventLog.log('cal_empty', 'ok');
-		return [];
-	}
-
-	// No URL configured: never seed fake meetings for normal users.
-	if (!hasUrl) {
-		clearCachedTimelineEvents();
-		eventLog.log('cal_nourl', 'clear');
-		return [];
-	}
-
-	// Transient network/parse failure: keep last good cache to avoid flicker.
-	if (fetchFailed) {
-		var cachedFail = readCachedTimelineEvents();
-		if (cachedFail && cachedFail.length > 0) {
-			var kept = filterTimelineEventsInWindow(
-				cachedFail, windowStart, windowEnd
-			);
-			if (kept.length > 0) {
-				eventLog.log('cal_cache', 'n=' + kept.length);
-				return kept;
-			}
-		}
-		eventLog.log('cal_fail_keep', 'empty');
-		return [];
-	}
-
-	var cached = readCachedTimelineEvents();
-	if (cached && cached.length > 0) {
-		var inWindow = filterTimelineEventsInWindow(
-			cached, windowStart, windowEnd
-		);
-		if (inWindow.length > 0) {
-			eventLog.log('cal_cache', 'n=' + inWindow.length);
-			return inWindow;
-		}
-	}
-	return [];
-}
-
-/* 3.1.2: per-calendar cache, keyed by a hash of the URL (the URL itself is a
- * secret and is not used as the key). One failing link falls back to its own
- * last good events instead of dropping or replacing the others. */
-function calCacheKey(url) {
-	var h = 5381;
-	for (var i = 0; i < url.length; i++) h = ((h * 33) ^ url.charCodeAt(i)) >>> 0;
-	return 'cached_cal_events_' + h.toString(36);
-}
-var CAL_CACHE_INDEX = 'cached_cal_events_index';
-function writeCalCache(url, events) {
-	var key = calCacheKey(url);
-	try {
-		localStorage.setItem(key, JSON.stringify(events));
-		var idx = JSON.parse(localStorage.getItem(CAL_CACHE_INDEX) || '[]');
-		if (idx.indexOf(key) < 0) { idx.push(key); localStorage.setItem(CAL_CACHE_INDEX, JSON.stringify(idx)); }
-	} catch (e) { }
-}
-/* Remove every per-calendar cache, including links that were since removed:
- * keys come from the index plus a localStorage scan where supported. */
-function clearCalEventCaches() {
-	var keys = [];
-	try { keys = JSON.parse(localStorage.getItem(CAL_CACHE_INDEX) || '[]'); } catch (e) { }
-	try {
-		var n = localStorage.length;
-		for (var i = 0; typeof n === 'number' && i < n; i++) {
-			var k = localStorage.key(i);
-			if (k && k.indexOf('cached_cal_events_') === 0) keys.push(k);
-		}
-	} catch (e2) { }
-	keys.push(CAL_CACHE_INDEX);
-	keys.forEach(function (k) { try { localStorage.removeItem(k); } catch (e3) { } });
-}
-function readCalCache(url) {
-	try {
-		var v = JSON.parse(localStorage.getItem(calCacheKey(url)) || 'null');
+		var v = JSON.parse(localStorage.getItem(EVENTS_KEY) || 'null');
 		return Array.isArray(v) ? v : null;
 	} catch (e) { return null; }
 }
+function storeEvents(evs) {
+	try { localStorage.setItem(EVENTS_KEY, JSON.stringify(evs)); } catch (e) { }
+}
+function clearCalEventCaches() {
+	try { localStorage.removeItem(EVENTS_KEY); } catch (e) { }
+}
 
-function fetchCalendarEvents(payload, callback) {
-	var settings = readClaySettings();
-	var calendars = getConfiguredCalendars(settings);
-	var timelineEvent = parseInt(
-		getStringSetting(settings, 'SETTING_TIMELINE_EVENT', '1'), 10
-	);
-	var win = getTimelineEventWindow();
-	var hasUrl = calendars.length > 0;
-	var resolveOpts = { hasUrl: hasUrl, fetchFailed: false };
-
-	if (timelineEvent === 0) {
-		payload.timeline_events = resolveTimelineEvents(
-			timelineEvent, [], win.windowStart, win.windowEnd, resolveOpts
-		);
-		callback(payload);
-		return;
+var s_sub = null;
+var s_supported = null;
+/**
+ * Subscribe to the calendar source (once). onChange() runs when the events
+ * differ from the stored ones. Returns false when the Pebble app has no
+ * plugin sources (older app): no calendar events are shown then.
+ */
+function start(onChange) {
+	if (s_sub) return true;
+	var api = typeof Pebble !== 'undefined' && Pebble && typeof Pebble.subscribeToSource === 'function';
+	s_supported = !!api;
+	if (!api) {
+		clearCalEventCaches();
+		eventLog.log('cal_none', 'Pebble app has no calendar source');
+		return false;
 	}
-
-	if (!hasUrl) {
-		payload.timeline_events = resolveTimelineEvents(
-			timelineEvent, null, win.windowStart, win.windowEnd, resolveOpts
-		);
-		callback(payload);
-		return;
-	}
-
-	var pending = calendars.length;
-	var merged = [];
-	var anyOk = false;
-	var anyFail = false;
-
-	function finishOne() {
-		pending--;
-		if (pending > 0) return;
-		var parsed = anyOk ? pickNearestEvents(merged, MAX_TIMELINE_EVENTS) : null;
-		payload.timeline_events = resolveTimelineEvents(
-			timelineEvent, parsed, win.windowStart, win.windowEnd,
-			{ hasUrl: true, fetchFailed: !anyOk && anyFail }
-		);
-		callback(payload);
-	}
-
-	function fetchOne(cal) {
-		function accept(text) {
-			if (text.length > ics.MAX_ICS_BYTES) {
-				eventLog.log('cal_fail', 'too large ' + Math.round(text.length / 1024) + 'KB ' + maskUrl(cal.url));
-				anyFail = true;
-				finishOne();
-				return;
-			}
-			var parsed = parseIcsEvents(
-				text, MAX_TIMELINE_EVENTS, win.windowStart, win.windowEnd
-			);
-			writeCalCache(cal.url, parsed.map(function (e) {
-				return { start: e.start, end: e.end, allDay: !!e.allDay };
-			}));
-			for (var i = 0; i < parsed.length; i++) {
-				merged.push({
-					start: parsed[i].start,
-					end: parsed[i].end,
-					allDay: !!parsed[i].allDay,
-					color: cal.color,
-					place: cal.place,
-				});
-			}
-			anyOk = true;
-			finishOne();
-		}
-		/* Direct fetch only (no third-party proxies: the ICS URL is a secret).
-		 * One retry; on failure the last good cache is used. */
-		function failed(err) {
-			eventLog.log('cal_fail', err || 'not ics');
-			anyFail = true;
-			var cached = readCalCache(cal.url);
-			if (cached) {
-				var kept = filterTimelineEventsInWindow(cached, win.windowStart, win.windowEnd);
-				for (var j = 0; j < kept.length; j++) {
-					merged.push({ start: kept[j].start, end: kept[j].end, allDay: !!kept[j].allDay,
-						color: cal.color, place: cal.place });
-				}
-				eventLog.log('cal_cache1', 'n=' + kept.length + ' ' + maskUrl(cal.url));
-				anyOk = true; /* this calendar is served from its own cache */
-			}
-			finishOne();
-		}
-		function isIcs(err, text) {
-			return !err && text && text.indexOf('BEGIN:VCALENDAR') >= 0;
-		}
-		retryXhr(cal.url, 2, 2000, 'calendar fetch', function (err, responseText) {
-			if (isIcs(err, responseText)) {
-				accept(responseText);
-				return;
-			}
-			/* 3.1.2: an http:// link is tried over https first; if that fails,
-			 * try the original http:// once (some phones allow it). */
-			if (s_httpsLogged[cal.url] && /^https:\/\//i.test(cal.url)) {
-				var plain = 'http://' + cal.url.substring(8);
-				retryXhr(plain, 1, 0, 'calendar fetch http', function (err2, text2) {
-					if (isIcs(err2, text2)) {
-						eventLog.log('cal_http', 'fell back to http');
-						accept(text2);
-						return;
-					}
-					failed(err || err2);
-				});
-				return;
-			}
-			failed(err);
+	try {
+		s_sub = Pebble.subscribeToSource({
+			category: 'calendar', item: 'event', limit: SOURCE_LIMIT,
+			onData: function (env) {
+				var evs = parseInstances(env && env.instances);
+				var before = JSON.stringify(readStoredEvents() || []);
+				storeEvents(evs);
+				eventLog.aggregate('cal_ok', 'n=' + evs.length);
+				console.log('Carbon: calendar events n=' + evs.length);
+				if (before !== JSON.stringify(evs) && onChange) onChange();
+			},
+			onError: function (err) {
+				eventLog.log('cal_err', String((err && (err.code || err.message)) || 'error').slice(0, 60));
+			},
 		});
+	} catch (e) {
+		s_sub = null;
+		s_supported = false;
+		eventLog.log('cal_err', String(e && e.message || e).slice(0, 60));
+		return false;
 	}
+	return true;
+}
 
-	for (var ci = 0; ci < calendars.length; ci++) {
-		fetchOne(calendars[ci]);
+/**
+ * Events for the watch in the timeline window, with row colour and place.
+ *
+ * @param {Array}  events  [{start, end, allDay, calendar}]
+ * @param {Object} s       Clay settings
+ * @returns {{start,end,allDay,color,place}[]}
+ */
+function eventsForWatch(events, s, win) {
+	var rows = getCalendarRows(s);
+	var out = [];
+	(events || []).forEach(function (e) {
+		if (!(e.start < win.windowEnd && e.end > win.windowStart)) return;
+		var row = rowFor(rows, e.calendar);
+		if (!row) return;
+		out.push({ start: e.start, end: e.end, allDay: !!e.allDay, color: row.color, place: row.place });
+	});
+	return pickNearest(out, MAX_TIMELINE_EVENTS);
+}
+
+/** Fill payload.timeline_events from the stored plugin events. */
+function fetchCalendarEvents(payload, callback) {
+	var s = readClaySettings();
+	var mode = parseInt(getStringSetting(s, 'SETTING_TIMELINE_EVENT', '1'), 10);
+	if (mode === 0 || s_supported === false) {
+		payload.timeline_events = [];
+		callback(payload);
+		return;
 	}
+	payload.timeline_events = eventsForWatch(readStoredEvents() || [], s, getTimelineEventWindow());
+	callback(payload);
 }
 
 module.exports = {
-	fetchCalendarEvents: fetchCalendarEvents, packAlarmRows: packAlarmRows,
-	getConfiguredCalendars: getConfiguredCalendars, resolveTimelineEvents: resolveTimelineEvents,
-	getTimelineEventWindow: getTimelineEventWindow,
-	_calCacheKey: calCacheKey, clearCalEventCaches: clearCalEventCaches,
+	start: start, fetchCalendarEvents: fetchCalendarEvents, packAlarmRows: packAlarmRows,
+	getCalendarRows: getCalendarRows, rowFor: rowFor, parseInstances: parseInstances,
+	eventsForWatch: eventsForWatch, pickNearest: pickNearest,
+	getTimelineEventWindow: getTimelineEventWindow, clearCalEventCaches: clearCalEventCaches,
 };

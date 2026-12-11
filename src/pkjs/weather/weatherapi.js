@@ -52,6 +52,7 @@ function parse(json, ctx) {
 			if (h.snow_cm !== undefined) { if (!g.snowfall) g.snowfall = P.nulls(); g.snowfall[i] = P.num(h.snow_cm); } /* 3.1.2 */
 			P.setAt(g, 'cloud', i, P.num(h.cloud));
 			P.setAt(g, 'gust', i, P.num(h.gust_kph));
+			P.setAt(g, 'wind', i, P.num(h.wind_kph));
 			P.setAt(g, 'visibility_m', i, visKm === null ? null : visKm * 1000);
 			var w = codeToWmo(code, visKm);
 			P.setAt(g, 'wmo_code', i, w === null ? 3 : w);

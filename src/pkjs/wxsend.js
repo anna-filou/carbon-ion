@@ -252,6 +252,11 @@ function buildWeatherDict(payload) {
 	var thickB = (payload.cloud_thick || []).slice(0, 18);
 	while (thickB.length < 18) thickB.push(0);
 	dict['WEATHER_CLOUD_THICK'] = packUint8Array(thickB, 18);
+	/* 4.1.0: sustained wind per hour in Beaufort, and the outlook line. */
+	if (payload.wind_bft)
+		dict['WEATHER_WIND_BFT'] = packUint8Array(payload.wind_bft, hourlyCount);
+	if (payload.outlook && payload.outlook.length === 12)
+		dict['WEATHER_OUTLOOK'] = payload.outlook.slice();
 	dict['WEATHER_FLAGS'] = (payload.wx_flags | 0) & 0xFF;
 	var validHours = payload.valid_hours ? Math.max(1, Math.min(hourlyCount, payload.valid_hours | 0)) : hourlyCount;
 	dict['WEATHER_VALID_HOURS'] = validHours;

@@ -65,7 +65,8 @@ function parse25(json, ctx) {
 			/* 3.1.2: 3-hour snow water mm → per hour, × 0.7 ≈ cm of snow (Open-Meteo's ratio); null when not reported. */
 			snow: s.snow && P.num(s.snow['3h']) !== null ? P.num(s.snow['3h']) / 3 * 0.7 : null,
 			cloud: s.clouds ? P.num(s.clouds.all) : null, vis: vis, id: id,
-			gust: s.wind ? P.msToKmh(P.num(s.wind.gust)) : null };
+			gust: s.wind ? P.msToKmh(P.num(s.wind.gust)) : null,
+			wind: s.wind ? P.msToKmh(P.num(s.wind.speed)) : null };
 	}
 	var S = L.map(step);
 	function lerp(a, b, f) { return (a === null || b === null) ? (f < 0.5 ? a : b) : a + (b - a) * f; }
@@ -78,7 +79,7 @@ function parse25(json, ctx) {
 		var f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
 		if (f < 0) f = 0; if (f > 1) f = 1;
 		var near = f < 0.5 ? a : b;
-		['temp', 'feels', 'pop', 'precip', 'cloud', 'gust'].forEach(function (fl) { P.setAt(g, fl, i, lerp(a[fl], b[fl], f)); });
+		['temp', 'feels', 'pop', 'precip', 'cloud', 'gust', 'wind'].forEach(function (fl) { P.setAt(g, fl, i, lerp(a[fl], b[fl], f)); });
 		P.setAt(g, 'visibility_m', i, lerp(a.vis, b.vis, f));
 		if (!g.snowfall) g.snowfall = P.nulls();
 		g.snowfall[i] = lerp(a.snow, b.snow, f);
@@ -114,6 +115,7 @@ function parse(json, ctx) {
 		P.setAt(g, 'rh', i, P.num(h.humidity));
 		P.setAt(g, 'cloud', i, P.num(h.clouds));
 		P.setAt(g, 'gust', i, P.msToKmh(P.num(h.wind_gust)));
+		P.setAt(g, 'wind', i, P.msToKmh(P.num(h.wind_speed)));
 		P.setAt(g, 'visibility_m', i, vis);
 		var code = idToWmo(id, vis);
 		P.setAt(g, 'wmo_code', i, code === null ? 3 : code);

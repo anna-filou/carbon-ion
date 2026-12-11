@@ -45,6 +45,7 @@ function parse(json, ctx) {
 		P.setAt(g, 'rh', i, P.num(v.humidity));
 		P.setAt(g, 'cloud', i, P.num(v.cloudCover));
 		P.setAt(g, 'gust', i, P.msToKmh(P.num(v.windGust))); /* units=metric: m/s */
+		P.setAt(g, 'wind', i, P.msToKmh(P.num(v.windSpeed)));
 		var cb = P.num(v.cloudBase); /* km; null without cloud (3.0.0: thickness) */
 		P.setAt(g, 'cloud_base', i, cb === null ? null : cb * 1000);
 		var vis = P.num(v.visibility);

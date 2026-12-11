@@ -162,7 +162,7 @@ module.exports = function () {
 
 		var n = [];
 		if (!c.layers) n.push('No cloud layers: clouds stay 1 row.');
-		if (c.gust === false) n.push('No wind gust data: the wind event is off.');
+		if (c.gust === false) n.push('No wind data: the wind event is off.');
 		if (c.strongStorm === false) n.push('Thunder: no storm strength data, so only Any storm or Off.');
 		if (c.fogVis === false) n.push('Fog: no visibility data, so stricter fog levels are hidden.');
 		if (horizon < 48) n.push('About ' + horizon + ' h ahead: longer ranges are hidden.');
@@ -197,8 +197,8 @@ module.exports = function () {
 		/* 3.1.2: cloud thickness greyed out (kept visible) without the data for it. */
 		var thickItem = clayConfig.getItemByMessageKey('SETTING_CLOUD_THICK');
 		if (thickItem && thickItem.enable && thickItem.disable) { if (c.thick === false) thickItem.disable(); else thickItem.enable(); }
-		/* 2.9.3: wind event needs hourly gusts from the provider. */
-		var gustItem = clayConfig.getItemByMessageKey('SETTING_WIND_GUST');
+		/* 2.9.3: wind event needs hourly wind from the provider (4.1.0: Beaufort). */
+		var gustItem = clayConfig.getItemByMessageKey('SETTING_WIND_BFT');
 		if (gustItem) { if (c.gust === false) gustItem.hide(); else gustItem.show(); }
 		/* 2.9.6: Amount bar height needs hourly mm; Probability stays. */
 		var rhItem = clayConfig.getItemByMessageKey('SETTING_RAIN_HEIGHT');

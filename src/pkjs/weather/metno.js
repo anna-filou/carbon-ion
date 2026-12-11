@@ -57,6 +57,7 @@ function parse(json, ctx) {
 		P.setAt(g, 'cloud_mid', i, P.num(d.cloud_area_fraction_medium));
 		P.setAt(g, 'cloud_high', i, P.num(d.cloud_area_fraction_high));
 		P.setAt(g, 'gust', i, P.msToKmh(P.num(d.wind_speed_of_gust)));
+		P.setAt(g, 'wind', i, P.msToKmh(P.num(d.wind_speed)));
 		/* 3.0.3: next_1_hours covers t..t+1. Open-Meteo labels an hour's
 		 * amount (and code) at its end, so the window goes to slot i + 1.
 		 * Edge cases:

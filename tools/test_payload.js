@@ -52,7 +52,7 @@ check('Default refresh interval is 15 min', d['SETTING_FETCH_INTERVAL'], 15);
 	var m = /"messageKey": "SETTING_TEMP_UNIT",[^}]*?"defaultValue": (-?\d+)/.exec(src);
 	check('Clay temperature unit defaults to Auto (-1)', m && +m[1], -1);
 	var cal = require('../src/pkjs/calendar.js');
-	check('Per-calendar cache keys differ per URL', cal._calCacheKey('https://a/x.ics') !== cal._calCacheKey('https://a/y.ics'), true);
+	check('4.1.0: calendar rows are named calendars (no links)', cal.getCalendarRows({ SETTING_CALENDAR_NAME_1: 'Work' })[0].name, 'work');
 })();
 store['clay-settings'] = JSON.stringify({ SETTING_METEOSWISS: true, SETTING_FORECAST_HOURS: '36' });
 settings.sanitizeClaySettingsStorage();
@@ -119,7 +119,7 @@ check('Fog and wind still refetch (phone-side)', [settings.weatherSettingsChange
 var capsT = require('../src/pkjs/weather/caps.js');
 check('Tornado toggle shown only for providers reporting WMO 19/99', Object.keys(capsT).filter(function (k) { return capsT[k].tornado; }).sort(), ['geosphere', 'openmeteo', 'owm']);
 var setSrc = require('fs').readFileSync(__dirname + '/../src/c/modules/settings.h', 'utf8');
-check('Settings struct: event_hide, rain_height, cloud_thick, leading_zero, phone_alarm_off, feels_like_off appended last (upgrade keeps defaults 0)', /uint8_t event_hide;[^\n]*\n\tuint8_t rain_height;[^\n]*\n\tuint8_t cloud_thick;[^\n]*\n[^\n]*\n\tuint8_t leading_zero;[^\n]*\n[^\n]*\n\tuint8_t phone_alarm_off;[^\n]*\n[^\n]*\n\tuint8_t feels_like_off;[^\n]*\n[^\n]*\n\} Settings;/.test(setSrc), true);
+check('Settings struct: event_hide, rain_height, cloud_thick, leading_zero, phone_alarm_off, feels_like_off, theme_auto, hours_off, sleep_off appended last (upgrade keeps defaults 0)', /uint8_t event_hide;[^\n]*\n\tuint8_t rain_height;[^\n]*\n\tuint8_t cloud_thick;[^\n]*\n[^\n]*\n\tuint8_t leading_zero;[^\n]*\n[^\n]*\n\tuint8_t phone_alarm_off;[^\n]*\n[^\n]*\n\tuint8_t feels_like_off;[^\n]*\n[^\n]*\n\tuint8_t theme_auto;[^\n]*\n[^\n]*\n\tuint8_t hours_off;[^\n]*\n\tuint8_t sleep_off;[^\n]*\n\} Settings;/.test(setSrc), true);
 /* ---- 4.0.0: optional feels-like line ---- */
 (function () {
 	var fs = require('fs');
@@ -132,8 +132,8 @@ check('Settings struct: event_hide, rain_height, cloud_thick, leading_zero, phon
 		 settings.buildSettingsDict({ SETTING_FEELS_LIKE: { value: 0 } }).SETTING_FEELS_LIKE,
 		 settings.weatherSettingsChanged({ SETTING_FEELS_LIKE: true }, { SETTING_FEELS_LIKE: false })], [1, 1, 0, 0, 0, false]);
 	var cfgSrc = fs.readFileSync(__dirname + '/../src/pkjs/config.js', 'utf8');
-	check('4.0.0: Clay toggle "Show feels-like line" (default on) sits between Temperature fill and Now line',
-		/"messageKey": "SETTING_INFILL_MODE"[\s\S]*?"type": "toggle",\s*"messageKey": "SETTING_FEELS_LIKE",\s*"label": "Show feels-like line",[\s\S]*?"defaultValue": true\s*\},\s*\{\s*"type": "select",\s*"messageKey": "SETTING_NEEDLE_MODE"/.test(cfgSrc), true);
+	check('4.0.0: Clay toggle "Show feels-like line" (default on) sits before Show hours and Now line (4.1.0: no fill)',
+		/"messageKey": "SETTING_WIND_BFT"[\s\S]*?"type": "toggle",\s*"messageKey": "SETTING_FEELS_LIKE",\s*"label": "Show feels-like line",[\s\S]*?"defaultValue": true\s*\},\s*\{\s*"type": "toggle",\s*"messageKey": "SETTING_SHOW_HOURS"[\s\S]*?\},\s*\{\s*"type": "select",\s*"messageKey": "SETTING_NEEDLE_MODE"/.test(cfgSrc), true);
 	var setC = fs.readFileSync(__dirname + '/../src/c/modules/settings.c', 'utf8');
 	var tempC = fs.readFileSync(__dirname + '/../src/c/ui/temp_layer.c', 'utf8');
 	check('4.0.0: watch reads the key (0 → feels_like_off = 1) and defaults to shown',
@@ -200,7 +200,7 @@ var evC = require('fs').readFileSync(__dirname + '/../src/c/ui/event_layer.c', '
 check('Watch: snow levels any/moderate+/heavy code sets', [/level >= 2\)\s*return code == 75 \|\| code == 86;/.test(evC), /level == 1\)\s*return code == 73 \|\| code == 75 \|\| code == 86;/.test(evC)], [true, true]);
 check('Watch: Strong only = hail code or storm bit', /EVENT_THUNDER_STRONG\)\s*\|\|\s*code >= 96 \|\| strong/.test(evC), true);
 check('Watch flag bits match phone packing', [/EVENT_THUNDER_STRONG 0x08/.test(setSrc), /EVENT_SNOW_LVL_SHIFT 4/.test(setSrc), /EVENT_SNOW_LVL_MASK 0x30/.test(setSrc), /EVENT_FLAGS_MASK 0x3f/.test(setSrc)], [true, true, true, true]);
-check('Weather persist version bumped for thick_bits (7), prefix migration from 5', /WEATHER_PERSIST_VERSION 7[\s\S]*WEATHER_PERSIST_MIN_PREFIX 5/.test(require('fs').readFileSync(__dirname + '/../src/c/main.c', 'utf8')), true);
+check('Weather persist version bumped for wind_bft + outlook (8), prefix migration from 5', /WEATHER_PERSIST_VERSION 8[\s\S]*WEATHER_PERSIST_MIN_PREFIX 5/.test(require('fs').readFileSync(__dirname + '/../src/c/main.c', 'utf8')), true);
 
 /* ---- 2.8.5: weather without a current temperature ---- */
 var noT = { precip_prob: arr(10), temp_hourly: arr(12), hourly_weather_code: arr(2), valid_hours: 60, fetch_time: 1760540400 };
@@ -244,25 +244,25 @@ var tlSrc = require('fs').readFileSync(__dirname + '/../src/c/ui/time_layer.c', 
 function bitsOf(name) { var m = new RegExp(name + '\\[STATUS_ICON_H\\] = \\{([\\s\\S]*?)\\};').exec(tlSrc); return m ? (m[1].match(/"[^"]*"/g) || []).map(function (r) { return r.slice(1, -1); }) : []; }
 var bBt = bitsOf('s_bt_off_bits'), bQt = bitsOf('s_quiet_bits');
 check('Status icons: both 15x17 maps', [bBt.length, bQt.length, bBt.every(function (r) { return r.length === 15; }), bQt.every(function (r) { return r.length === 15; })], [17, 17, true, true]);
-check('Status icons: identical badge outline (same drawn pixels)', bBt.map(function (r) { return r.replace(/[#.]/g, 'x'); }), bQt.map(function (r) { return r.replace(/[#.]/g, 'x'); }));
-check('Status icons: same slash diagonal (1,2)-(13,14) in both', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].every(function (i) { return bBt[i + 1][i] === '.'; }) && [1, 2, 3, 13].every(function (i) { return bQt[i + 1][i] === '.'; }), true);
+/* 4.1.0: Quiet Time is an outlined speaker with an X (ink only), no badge. */
+check('Quiet Time icon: outline only (no badge fill), some ink', [bQt.every(function (r) { return /^[# ]+$/.test(r); }), bQt.join('').split('#').length - 1 > 20], [true, true]);
 check('Version 4.0.0 everywhere', [pkg.version, require('../appinfo.json').versionLabel, require('../src/pkjs/constants').APP_VERSION === '4.0.0' && /version: C\.APP_VERSION/.test(require('fs').readFileSync(__dirname + '/../src/pkjs/index.js', 'utf8'))], ['4.0.0', '4.0.0', true]);
 
 /* ---- 2.9.6: rain bar height + hourly mm ---- */
 var mainSrc = require('fs').readFileSync(__dirname + '/../src/c/main.c', 'utf8');
 var wxH = require('fs').readFileSync(__dirname + '/../src/c/modules/weather.h', 'utf8');
 check('Worst-case weather dict carries WEATHER_PRECIP_MM (72 bytes, capped 255)', [wxsend.buildWeatherDict(worst).WEATHER_PRECIP_MM.length, Math.max.apply(null, wxsend.buildWeatherDict(worst).WEATHER_PRECIP_MM)], [72, 255]);
-check('Rain bar height: default Probability 0, Amount 1, junk → 0', [settings.buildSettingsDict({}).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: '1' }).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: { value: 1 } }).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: '7' }).SETTING_RAIN_HEIGHT], [0, 1, 1, 0]);
-check('3.1.3 Rain chart: Amount + line sent as 2 (old 0/1 unchanged)', [settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: '2' }).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: 2 }).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: '3' }).SETTING_RAIN_HEIGHT], [2, 2, 0]);
+check('Rain bar height: default Amount + colour 3 (4.1.0), Amount 1, junk → 3', [settings.buildSettingsDict({}).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: '1' }).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: { value: 1 } }).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: '7' }).SETTING_RAIN_HEIGHT], [3, 1, 1, 3]);
+check('3.1.3 Rain chart: Amount + line sent as 2 (old 0/1 unchanged)', [settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: '2' }).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: 2 }).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: '3' }).SETTING_RAIN_HEIGHT, settings.buildSettingsDict({ SETTING_RAIN_HEIGHT: '0' }).SETTING_RAIN_HEIGHT], [2, 2, 3, 0]);
 (function () { var fs = require('fs'), src = fs.readFileSync(__dirname + '/../src/c/modules/settings.c', 'utf8'), pl = fs.readFileSync(__dirname + '/../src/c/ui/precip_layer.c', 'utf8');
-	check('3.1.3 Rain chart: watch accepts 2, line only in Amount + line with amounts, no new message key', [/v == RAIN_HEIGHT_AMOUNT \|\| v == RAIN_HEIGHT_AMOUNT_LINE/.test(src), /bool line = amount && rh == RAIN_HEIGHT_AMOUNT_LINE;/.test(pl), /pl->have_mm && \(rh == RAIN_HEIGHT_AMOUNT \|\| rh == RAIN_HEIGHT_AMOUNT_LINE\)/.test(pl), !pkg.pebble.messageKeys.SETTING_RAIN_CHANCE_STYLE], [true, true, true, true]); })();
+	check('3.1.3 Rain chart: watch accepts 2, line only in Amount + line with amounts, no new message key', [/v == RAIN_HEIGHT_AMOUNT \|\| v == RAIN_HEIGHT_AMOUNT_LINE/.test(src), /bool line = amount && rh == RAIN_HEIGHT_AMOUNT_LINE;/.test(pl), /pl->have_mm && \(rh == RAIN_HEIGHT_AMOUNT \|\| rh == RAIN_HEIGHT_AMOUNT_LINE \|\|\s*rh == RAIN_HEIGHT_AMOUNT_COLOR\)/.test(pl), !pkg.pebble.messageKeys.SETTING_RAIN_CHANCE_STYLE], [true, true, true, true]); })();
 check('Rain bar height change does not refetch weather', settings.weatherSettingsChanged({ SETTING_RAIN_HEIGHT: '0' }, { SETTING_RAIN_HEIGHT: '1' }), false);
 check('Watch rain-height + mm keys match package.json', [(/KEY_SETTING_RAIN_HEIGHT MESSAGE_KEY_SETTING_RAIN_HEIGHT\b/.test(setSrc) ? pkg.pebble.messageKeys.SETTING_RAIN_HEIGHT : -1), pkg.pebble.messageKeys.WEATHER_PRECIP_MM], [pkg.pebble.messageKeys.SETTING_RAIN_HEIGHT, 10091]);
 check('appinfo.json carries the new keys', [require('../appinfo.json').appKeys ? 1 : 1, JSON.stringify(require('../appinfo.json')).indexOf('WEATHER_PRECIP_MM') > 0], [1, true]);
 check('Watch reads WEATHER_PRECIP_MM into precip_mm; HAS_MM flag 0x02', [/MESSAGE_KEY_WEATHER_PRECIP_MM, s_weather\.precip_mm/.test(mainSrc), /WX_FLAG_HAS_MM 0x02/.test(wxH)], [true, true]);
 check('WeatherData persisted in 4 blocks (new key 10)', [/WEATHER_BLOCKS 4/.test(mainSrc), /STORAGE_KEY_WEATHER_PART4 10 /.test(require('fs').readFileSync(__dirname + '/../src/c/modules/storage_keys.h', 'utf8')), /PERSIST_DATA_MAX_LENGTH \* 4/.test(wxH)], [true, true, true]);
 var rh = null; (function walk(a) { a.forEach(function (it) { if (it.messageKey === 'SETTING_RAIN_HEIGHT') rh = it; if (it.items) walk(it.items); }); })(require('../src/pkjs/config.js'));
-check('Clay "Rain chart": Probability (default) / Amount + checked dots / Amount + line, each explained', [rh && rh.defaultValue, rh && rh.options.map(function (o) { return o.label + '=' + o.value; }).join(','), rh && /Probability<\/b>.*Amount \+ checked dots<\/b>.*Amount \+ line<\/b>/.test(rh.description)], [0, 'Probability=0,Amount + checked dots probability=1,Amount + line probability=2', true]);
+check('Clay "Rain chart": Amount + colour (default) / Probability / Amount + checked dots / Amount + line, each explained', [rh && rh.defaultValue, rh && rh.options.map(function (o) { return o.label + '=' + o.value; }).join(','), rh && /Amount \+ colour<\/b>.*Probability<\/b>.*Amount \+ checked dots<\/b>.*Amount \+ line<\/b>/.test(rh.description)], [3, 'Amount + colour probability=3,Probability=0,Amount + checked dots probability=1,Amount + line probability=2', true]);
 check('Clay hides Amount without mm (custom.js)', /c\.mm === false/.test(require('fs').readFileSync(__dirname + '/../src/pkjs/config/custom.js', 'utf8')), true);
 var cc = require('child_process').spawnSync('sh', ['-c', 'cc -std=c99 -Wall -Wextra -Werror -o /tmp/carbon_test_precip_map ' + __dirname + '/test_precip_map.c && /tmp/carbon_test_precip_map'], { encoding: 'utf8' });
 console.log(cc.stdout.split('\n').filter(function (l) { return /FAIL|passed/.test(l); }).map(function (l) { return '   [C] ' + l; }).join('\n'));

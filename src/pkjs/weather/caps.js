@@ -6,7 +6,8 @@
  *
  *   label, layers (3 cloud layers), horizon (h ahead), key (needs API key),
  *   minInterval (min refresh, minutes), src (attribution), url/hint (key),
- *   notes (short limitation notes), gust (hourly wind gusts → wind event, 2.9.3),
+ *   notes (short limitation notes), gust (hourly wind → wind event, 2.9.3;
+ *   4.1.0: sustained wind in Beaufort, gusts / 1.5 when only gusts),
  *   tornado (reports WMO 19 / 99 → tornado event, 2.9.3),
  *   strongStorm (can tell strong storms: hail codes, CAPE or thunder probability, 2.9.4),
  *   fogVis (hourly visibility → stricter fog levels, 2.9.4),
@@ -24,7 +25,7 @@ module.exports = {
 	geosphere: { thick: true, mm: true, strongStorm: true, fogVis: true, tornado: true, gust: true, label: 'GeoSphere Austria', layers: false, horizon: 54, key: false, minInterval: 30,
 		src: 'GeoSphere Austria (CC BY 4.0), gaps from Open-Meteo.com',
 		notes: '1 km model, Alps region only (43–51.5° N, 5–22.5° E); elsewhere Open-Meteo is used. Rain chance, weather codes, fog and past hours come from Open-Meteo.' },
-	meteoblue: { thick: true, mm: true, strongStorm: false, fogVis: true, tornado: false, gust: false, label: 'Meteoblue', layers: true, horizon: 60, key: true, minInterval: 60,
+	meteoblue: { thick: true, mm: true, strongStorm: false, fogVis: true, tornado: false, gust: true, label: 'Meteoblue', layers: true, horizon: 60, key: true, minInterval: 60,
 		src: 'meteoblue (licence of your API plan)',
 		url: 'https://www.meteoblue.com/en/weather-api',
 		hint: 'Trial key: meteoblue.com → Weather API. Needs basic-1h (clouds-1h for 3 layers). Credits are limited, so refresh is at most hourly.' },

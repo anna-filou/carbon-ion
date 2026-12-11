@@ -144,15 +144,12 @@ function sanitizeClaySettingsStorage() {
 		if (!settings || typeof settings !== 'object') return;
 
 		var flatSettings = flattenClaySettings(settings);
-		function bootRepairCal(key, cacheKey) {
-			var v = flatSettings[key];
-			if (v === '[object Object]' || typeof v === 'object') {
-				flatSettings[key] = localStorage.getItem(cacheKey) || '';
-			}
-		}
-		bootRepairCal('SETTING_CALENDAR_ICS_URL', 'cached_calendar_url');
-		bootRepairCal('SETTING_CALENDAR_ICS_URL_2', 'cached_calendar_url_2');
-		bootRepairCal('SETTING_CALENDAR_ICS_URL_3', 'cached_calendar_url_3');
+		/* 4.1.0: calendar links are gone (phone calendars via the Pebble app's
+		 * calendar source): drop the stored links and their caches. */
+		['SETTING_CALENDAR_ICS_URL', 'SETTING_CALENDAR_ICS_URL_2', 'SETTING_CALENDAR_ICS_URL_3'].forEach(function (k) { delete flatSettings[k]; });
+		['cached_calendar_url', 'cached_calendar_url_2', 'cached_calendar_url_3', 'cached_timeline_events'].forEach(function (k) {
+			try { localStorage.removeItem(k); } catch (e) { }
+		});
 
 		/* 2.8.1: MeteoSwiss toggle → Open-Meteo Model dropdown. */
 		if (flatSettings.SETTING_OM_MODEL === undefined || flatSettings.SETTING_OM_MODEL === '') {
@@ -250,11 +247,27 @@ function getSnowLevel(s) { return eventLevel(s, 'SETTING_SNOW_LEVEL', 'SETTING_E
 /** Fog level as max visibility in m (0 = off). */
 function getFogVis(s) { return FOG_VIS[eventLevel(s || readClaySettings(), 'SETTING_FOG_LEVEL', 'SETTING_FOG_INDICATOR', FOG_OFF)]; }
 
-/** Wind-event gust threshold in km/h (2.9.3): 0 = off, default 50. */
+/** Wind-event gust threshold in km/h (2.9.3): 0 = off, default 50.
+ * 4.1.0: only read to migrate to SETTING_WIND_BFT. */
 var WIND_GUST_CHOICES = [0, 40, 50, 60, 75];
 function getWindGustKmh(settings) {
 	var v = parseInt(getStringSetting(settings || readClaySettings(), 'SETTING_WIND_GUST', '50'), 10);
 	return WIND_GUST_CHOICES.indexOf(v) >= 0 ? v : 50;
+}
+
+/** 4.1.0: strong-wind threshold, sustained wind in Beaufort: 0 = off,
+ * default 6. Without the new setting, an old gust setting of Off stays off. */
+var WIND_BFT_CHOICES = [0, 5, 6, 7, 8];
+var WIND_BFT_DEFAULT = 6;
+function getWindBft(settings) {
+	var s = settings || readClaySettings();
+	var raw = getStringSetting(s, 'SETTING_WIND_BFT', '');
+	if (raw === '') {
+		var hasOld = s && s.SETTING_WIND_GUST !== undefined && s.SETTING_WIND_GUST !== null;
+		return hasOld && getWindGustKmh(s) === 0 ? 0 : WIND_BFT_DEFAULT;
+	}
+	var v = parseInt(raw, 10);
+	return WIND_BFT_CHOICES.indexOf(v) >= 0 ? v : WIND_BFT_DEFAULT;
 }
 
 /**
@@ -393,8 +406,9 @@ function buildSettingsDict(rawSettings) {
 		dict['SETTING_TIMELINE_BATTERY'] = normalizeBattery(timelineBattery);
 	}
 
-	var lightTheme = extractInt(rawSettings['SETTING_LIGHT_THEME']) === 1;
-	dict['SETTING_LIGHT_THEME'] = lightTheme ? 1 : 0;
+	/* 4.1.0: 0 Dark, 1 Light, 2 Auto (light from sunrise to sunset). */
+	var theme = extractInt(rawSettings['SETTING_LIGHT_THEME']);
+	dict['SETTING_LIGHT_THEME'] = theme === 0 || theme === 2 ? theme : 1;
 
 	var showBtAlert = extractBool(rawSettings['SETTING_SHOW_BT_ALERT']);
 	if (showBtAlert !== null) {
@@ -460,8 +474,9 @@ function buildSettingsDict(rawSettings) {
 
 	/* 2.9.6: rain bar height (0 probability, 1 amount); watch-side only, no refetch. */
 	/* 3.1.3: 0 Probability, 1 Amount + dots, 2 Amount + line (old 0/1 unchanged). */
+	/* 4.1.0: 3 Amount + colour (default). */
 	var rhv = extractInt(rawSettings['SETTING_RAIN_HEIGHT']);
-	dict['SETTING_RAIN_HEIGHT'] = rhv === 1 || rhv === 2 ? rhv : 0;
+	dict['SETTING_RAIN_HEIGHT'] = rhv === 0 || rhv === 1 || rhv === 2 || rhv === 3 ? rhv : 3;
 	/* 3.0.0: cloud thickness (0 on, 1 off); watch-side only, no refetch. */
 	dict['SETTING_CLOUD_THICK'] = extractInt(rawSettings['SETTING_CLOUD_THICK']) === 1 ? 1 : 0;
 	/* 3.0.3: leading zero (0 auto, 1 on, 2 off); watch-side only, no refetch. */
@@ -471,6 +486,9 @@ function buildSettingsDict(rawSettings) {
 	dict['SETTING_PHONE_ALARM'] = extractBool(rawSettings['SETTING_PHONE_ALARM']) === 0 ? 0 : 1;
 	/* 4.0.0: feels-like line on the temperature chart (default on); watch-side only, no refetch. */
 	dict['SETTING_FEELS_LIKE'] = extractBool(rawSettings['SETTING_FEELS_LIKE']) === 0 ? 0 : 1;
+	/* 4.1.0: hour labels under the chart and sleep on the date line (default on). */
+	dict['SETTING_SHOW_HOURS'] = extractBool(rawSettings['SETTING_SHOW_HOURS']) === 0 ? 0 : 1;
+	dict['SETTING_SHOW_SLEEP'] = extractBool(rawSettings['SETTING_SHOW_SLEEP']) === 0 ? 0 : 1;
 
 	var weatherEventDisp = extractInt(rawSettings['SETTING_WEATHER_EVENT_DISPLAY']);
 	if (isNaN(weatherEventDisp)) weatherEventDisp = 0;
@@ -509,7 +527,7 @@ var WEATHER_SETTING_KEYS = [
 	'SETTING_WEATHER_PROVIDER', 'SETTING_WEATHER_API_KEY', 'SETTING_OM_MODEL', 'SETTING_METEOSWISS',
 	'SETTING_OWM_ONECALL', 'SETTING_USE_STATIC_LOCATION', 'SETTING_STATIC_LAT', 'SETTING_STATIC_LON',
 	'SETTING_LOCATION_OVERRIDE', 'SETTING_GEOCODE_ENABLED', 'SETTING_TEMP_UNIT', 'SETTING_FOG_INDICATOR', 'SETTING_FOG_LEVEL',
-	'SETTING_WIND_GUST',
+	'SETTING_WIND_GUST', 'SETTING_WIND_BFT',
 ];
 
 /** True when a weather-relevant setting differs between two flat/raw settings objects. */
@@ -558,6 +576,6 @@ module.exports = {
 	getBoolSetting: getBoolSetting, getStringSetting: getStringSetting,
 	getStaticLocation: getStaticLocation, getForecastHoursFromSettings: getForecastHoursFromSettings,
 	extractInt: extractInt, extractBool: extractBool, extractString: extractString,
-	buildSettingsDict: buildSettingsDict, getWindGustKmh: getWindGustKmh,
+	buildSettingsDict: buildSettingsDict, getWindGustKmh: getWindGustKmh, getWindBft: getWindBft,
 	getThunderLevel: getThunderLevel, getSnowLevel: getSnowLevel, getFogVis: getFogVis,
 };

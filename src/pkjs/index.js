@@ -15,7 +15,7 @@
  */
 
 /* 2.8.2: split into modules — net (HTTP), settings (Clay + settings dict),
- * calendar (ICS), wxsend (packing + cache), appmessage (transport), geo. */
+ * calendar (Pebble app calendar source), wxsend (packing + cache), appmessage (transport), geo. */
 var C = require('./constants');
 var GEOCODE_BASE_URL = C.GEOCODE_BASE_URL, CACHE_KEY = C.CACHE_KEY, GEONAME_CACHE_KEY = C.GEONAME_CACHE_KEY;
 var WEATHER_RETRY_ATTEMPTS = C.WEATHER_RETRY_ATTEMPTS, WEATHER_RETRY_BASE_DELAY_MS = C.WEATHER_RETRY_BASE_DELAY_MS;
@@ -45,7 +45,7 @@ var geo = require('./geo');
 var weatherProviders = require('./weather/index');
 var maskUrl = net.maskUrl, maskUrlsIn = net.maskUrlsIn, xhrRequest = net.xhrRequest, retryXhr = net.retryXhr;
 var readClaySettings = settings.readClaySettings, getBoolSetting = settings.getBoolSetting;
-var getWindGustKmh = settings.getWindGustKmh;
+var getWindBft = settings.getWindBft;
 var getStringSetting = settings.getStringSetting, getTempUnit = settings.getTempUnit;
 var getStaticLocation = settings.getStaticLocation, getLocalityLanguage = settings.getLocalityLanguage;
 var fetchCalendarEvents = calendar.fetchCalendarEvents;
@@ -151,7 +151,7 @@ function fetchAndSend(lat, lon, isStaticLocation) {
 		model: getStringSetting(wxSettings, 'SETTING_OM_MODEL', '') || 'best_match',
 		fogOn: settings.getFogVis(wxSettings) > 0,
 		fogVis: settings.getFogVis(wxSettings),
-		windKmh: getWindGustKmh(wxSettings),
+		windBft: getWindBft(wxSettings),
 		owmOneCall: getBoolSetting(wxSettings, 'SETTING_OWM_ONECALL', false),
 		lat: lat, lon: lon, unit: tempUnit, now: Math.floor(Date.now() / 1000),
 	};
@@ -321,7 +321,7 @@ function getWeather() {
 		function (err) {
 			s_fetchStartedAt = 0;
 			eventLog.log('geo_fail', (err && err.message) ? err.message : 'unknown');
-			console.log('Carbon: geolocation error: ' + err.message);
+			console.log('Carbon: geolocation error: ' + (err && err.message));
 			// Fall back to stale cache if available
 			if (cache && cacheFresh(cache.payload)) {
 				console.log('Carbon: using stale cache');
@@ -404,6 +404,12 @@ Pebble.addEventListener('ready', function () {
 	console.log('Carbon: PebbleKit JS ready');
 	settings.sanitizeClaySettingsStorage();
 	eventLog.log('ready', 'pkjs_ready');
+	/* 4.1.0: phone calendars via the Pebble app's calendar source; a change
+	 * resends the cached weather with the new events. */
+	calendar.start(function () {
+		var c = readCache();
+		if (c && c.payload) fetchCalendarEvents(c.payload, sendToWatch);
+	});
 	if (getWeather() === 'dedupe_req') {
 		eventLog.aggregate('dedupe_req', 'ready');
 	}
@@ -455,36 +461,11 @@ Pebble.addEventListener('webviewclosed', function (e) {
 
 	try {
 		var flatSettings = settings.flattenClaySettings(rawSettings);
-		function repairCalUrl(key, cacheKey) {
-			if (flatSettings[key] === '[object Object]' ||
-				typeof flatSettings[key] === 'object') {
-				flatSettings[key] = localStorage.getItem(cacheKey) || '';
-			}
-		}
-		repairCalUrl('SETTING_CALENDAR_ICS_URL', 'cached_calendar_url');
-		repairCalUrl('SETTING_CALENDAR_ICS_URL_2', 'cached_calendar_url_2');
-		repairCalUrl('SETTING_CALENDAR_ICS_URL_3', 'cached_calendar_url_3');
+		/* 4.1.0: calendar links are gone (phone calendars via the Pebble app). */
+		['SETTING_CALENDAR_ICS_URL', 'SETTING_CALENDAR_ICS_URL_2', 'SETTING_CALENDAR_ICS_URL_3'].forEach(function (k) { delete flatSettings[k]; });
 		localStorage.setItem('clay-settings', JSON.stringify(flatSettings));
 		localStorage.setItem(settings.WX_KEYS_STORE, JSON.stringify(settings.rememberProviderKey(readWxKeys(),
 			extractString(rawSettings['SETTING_WEATHER_PROVIDER']) || 'openmeteo', extractString(rawSettings['SETTING_WEATHER_API_KEY']), weatherProviders.CAPS)));
-
-		function cacheCalUrl(rawKey, cacheKey) {
-			var cleanUrl = extractString(rawSettings[rawKey]).trim();
-			if (cleanUrl && cleanUrl !== '[object Object]') {
-				localStorage.setItem(cacheKey, cleanUrl);
-				return true;
-			}
-			try { localStorage.removeItem(cacheKey); } catch (e) { }
-			return false;
-		}
-		var anyUrl = false;
-		anyUrl = cacheCalUrl('SETTING_CALENDAR_ICS_URL', 'cached_calendar_url') || anyUrl;
-		anyUrl = cacheCalUrl('SETTING_CALENDAR_ICS_URL_2', 'cached_calendar_url_2') || anyUrl;
-		anyUrl = cacheCalUrl('SETTING_CALENDAR_ICS_URL_3', 'cached_calendar_url_3') || anyUrl;
-		if (!anyUrl) {
-			try { localStorage.removeItem('cached_timeline_events'); } catch (clearErr) { }
-			calendar.clearCalEventCaches(); /* 3.1.2 */
-		}
 	} catch (err) { }
 
 
@@ -496,14 +477,13 @@ Pebble.addEventListener('webviewclosed', function (e) {
 
 	if (clearCacheRequested) {
 		localStorage.removeItem(GEONAME_CACHE_KEY);
-		['cached_calendar_url', 'cached_calendar_url_2', 'cached_calendar_url_3'].forEach(function (k) {
+		['cached_calendar_url', 'cached_calendar_url_2', 'cached_calendar_url_3', 'cached_timeline_events'].forEach(function (k) {
 			try { localStorage.removeItem(k); } catch (e) { }
 		});
 		['carbon.metno.v1', 'carbon.wxprev.v1', LAST_FETCH_KEY, LAST_WX_ERROR_KEY].forEach(function (k) {
 			try { localStorage.removeItem(k); } catch (e) { }
 		});
-		calendar.clearCalEventCaches(); /* 3.1.2: per-calendar caches too */
-		try { localStorage.removeItem('cached_timeline_events'); } catch (e) { }
+		/* plugin events are kept: the source does not resend unchanged data */
 		eventLog.clear();
 		eventLog.log('cache_cleared', 'via_settings');
 

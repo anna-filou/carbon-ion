@@ -11,7 +11,11 @@ var P = require('./provider');
 var BASE = 'https://api.open-meteo.com/v1/forecast';
 var VARS = ['temperature_2m', 'apparent_temperature', 'precipitation_probability', 'precipitation',
 	'cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high', 'weather_code',
-	'shortwave_radiation', 'visibility', 'wind_gusts_10m', 'cape', 'snowfall', 'relative_humidity_2m'];
+	'shortwave_radiation', 'visibility', 'wind_gusts_10m', 'wind_speed_10m', 'cape', 'snowfall', 'relative_humidity_2m'];
+/* 4.1.0: 7-day outlook for the line above the clock. */
+var DAILY = ['sunrise', 'sunset', 'temperature_2m_min', 'temperature_2m_max', 'weather_code',
+	'precipitation_sum', 'precipitation_probability_max', 'wind_speed_10m_max'];
+var OUTLOOK_DAYS = 8;
 /* id → { label, chain (merge order before best_match), source attribution } */
 var MODELS = {
 	best_match: { label: 'Best match', chain: [], src: '' },
@@ -41,7 +45,7 @@ function buildUrl(lat, lon, opts) {
 		(opts.pastOnly ? '' : '&current=temperature_2m,weather_code,precipitation,snowfall,relative_humidity_2m') +
 		'&hourly=' + VARS.join(',') +
 		'&past_hours=' + past + '&forecast_hours=' + fc +
-		(opts.pastOnly ? '' : '&daily=sunrise,sunset,temperature_2m_min,temperature_2m_max') +
+		(opts.pastOnly ? '' : '&daily=' + DAILY.join(',') + '&forecast_days=' + OUTLOOK_DAYS) +
 		(chain.length && !opts.pastOnly ? '&models=' + chain.concat(['best_match']).join(',') : '') +
 		'&temperature_unit=celsius&wind_speed_unit=kmh&timeformat=unixtime&timezone=auto';
 }
@@ -80,7 +84,7 @@ function parse(json, ctx) {
 	var map = { temp: 'temperature_2m', feels: 'apparent_temperature', pop: 'precipitation_probability',
 		precip: 'precipitation', cloud: 'cloud_cover', wmo_code: 'weather_code',
 		cloud_low: 'cloud_cover_low', cloud_mid: 'cloud_cover_mid', cloud_high: 'cloud_cover_high',
-		visibility_m: 'visibility', shortwave: 'shortwave_radiation', gust: 'wind_gusts_10m', cape: 'cape', snowfall: 'snowfall', rh: 'relative_humidity_2m' };
+		visibility_m: 'visibility', shortwave: 'shortwave_radiation', gust: 'wind_gusts_10m', wind: 'wind_speed_10m', cape: 'cape', snowfall: 'snowfall', rh: 'relative_humidity_2m' };
 	var cols = {};
 	if (col(h, 'snowfall')) g.snowfall = P.nulls(); /* 3.1.2: snow sanity check (cm/h) */
 	Object.keys(map).forEach(function (k) { cols[k] = col(h, map[k]); });
@@ -103,6 +107,7 @@ function parse(json, ctx) {
 	if (crh !== null) g.current_rh = crh;
 	if (cs !== null) g.current_snowfall = Math.round(cs * 3600 / iv * 100) / 100; /* cm per 15 min → cm/h */
 	var d = json.daily;
+	g.daily = parseDaily(d);
 	var tmax = first(d, 'temperature_2m_max'), tmin = first(d, 'temperature_2m_min');
 	if (tmax !== null) g.tmax = tmax;
 	if (tmin !== null) g.tmin = tmin;
@@ -119,6 +124,26 @@ function parse(json, ctx) {
 	return P.finalize(g, ctx.now, ctx.lat, ctx.lon);
 }
 
+/* 4.1.0: daily rows {t (local midnight, unix s), code, psum mm, pmax %,
+ * wmax km/h}; null without daily data. */
+function parseDaily(d) {
+	if (!d || !d.time) return null;
+	var code = col(d, 'weather_code'), ps = col(d, 'precipitation_sum'),
+		pm = col(d, 'precipitation_probability_max'), wm = col(d, 'wind_speed_10m_max');
+	var rows = [];
+	for (var n = 0; n < d.time.length; n++) {
+		rows.push({ t: d.time[n], code: code ? P.num(code[n]) : null, psum: ps ? P.num(ps[n]) : null,
+			pmax: pm ? P.num(pm[n]) : null, wmax: wm ? P.num(wm[n]) : null });
+	}
+	return rows;
+}
+
+/* Daily-only request (other providers lack a 7-day daily summary). */
+function buildDailyUrl(lat, lon) {
+	return BASE + '?latitude=' + lat + '&longitude=' + lon + '&daily=' + DAILY.join(',') +
+		'&forecast_days=' + OUTLOOK_DAYS + '&wind_speed_unit=kmh&timeformat=unixtime&timezone=auto';
+}
+
 function attributionFor(opts) {
 	var src = MODELS[modelOf(opts)].src;
 	return 'Weather data by Open-Meteo.com (CC BY 4.0)' + (src ? ', model ' + src : '');
@@ -126,4 +151,5 @@ function attributionFor(opts) {
 
 module.exports = { id: 'openmeteo', needsKey: false, label: 'Open-Meteo',
 	attribution: 'Weather data by Open-Meteo.com (CC BY 4.0)', attributionFor: attributionFor,
-	MODELS: MODELS, modelOf: modelOf, buildUrl: buildUrl, parse: parse };
+	MODELS: MODELS, modelOf: modelOf, buildUrl: buildUrl, parse: parse,
+	parseDaily: parseDaily, buildDailyUrl: buildDailyUrl };

@@ -136,7 +136,10 @@
       "WEATHER_WIND_BFT": 10099,
       "WEATHER_OUTLOOK": 10100,
       "SETTING_SHOW_HOURS": 10101,
-      "SETTING_SHOW_SLEEP": 10102
+      "SETTING_SHOW_SLEEP": 10102,
+      "SETTING_CALENDAR_NAME_1": 10103,
+      "SETTING_CALENDAR_NAME_2": 10104,
+      "SETTING_CALENDAR_NAME_3": 10105
     },
     "resources": {
       "media": [
@@ -165,7 +168,26 @@
           "characterRegex": "[\\uE000-\\uF9FF]"
         }
       ]
-    }
+    },
+    "usesPermissions": [
+      "Location",
+      "Calendar",
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "open-meteo.com",
+            "api.met.no",
+            "api.openweathermap.org",
+            "api.tomorrow.io",
+            "api.weatherapi.com",
+            "dataset.api.hub.geosphere.at",
+            "my.meteoblue.com",
+            "api.bigdatacloud.net"
+          ]
+        }
+      }
+    ]
   },
   "scripts": {
     "gen-icons": "node scripts/gen-icons.js"

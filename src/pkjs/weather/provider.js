@@ -7,7 +7,8 @@
  *   { provider, start, time[72], temp[72] °C, feels[72] °C, pop[72] %,
  *     precip[72] mm, cloud[72] %, cloud_low/mid/high[72]|null,
  *     visibility_m[72]|null, wmo_code[72], fog[72] (0/1), shortwave[72]|null,
- *     gust[72]|null (km/h, 2.9.3: wind event), cape[72]|null (J/kg),
+ *     gust[72]|null (km/h, 2.9.3), wind[72]|null (km/h sustained, 4.1.0:
+ *     wind event and Beaufort), cape[72]|null (J/kg),
  *     thunder_prob[72]|null (%, 2.9.4: strong-storm level),
  *     cloud_base[72]|null (m above ground, 3.0.0: Tomorrow.io),
  *     sunrise, sunset (unix s), tmin, tmax, current_temp, current_code,
@@ -45,7 +46,7 @@ function emptyGrid(provider, nowSec) {
 		provider: provider, start: start, time: time,
 		temp: nulls(), feels: nulls(), pop: nulls(), precip: nulls(), cloud: nulls(),
 		cloud_low: null, cloud_mid: null, cloud_high: null, visibility_m: null,
-		wmo_code: nulls(), fog: nulls(), shortwave: null, gust: null, cape: null, thunder_prob: null,
+		wmo_code: nulls(), fog: nulls(), shortwave: null, gust: null, wind: null, cape: null, thunder_prob: null,
 		cloud_base: null, snowfall: null, rh: null, lat: null, lon: null,
 		current_live: false, current_observed: false, current_precip: null, current_snowfall: null, current_rh: null,
 		sunrise: null, sunset: null, tmin: null, tmax: null,
@@ -74,14 +75,39 @@ function num(v) {
 /* m/s → km/h (2.9.3: gusts are kept in km/h on the grid). */
 function msToKmh(v) { return v === null || v === undefined ? null : Math.round(v * 3.6 * 10) / 10; }
 
-/* 2.9.3: wind-event bitmask (bit i = hour i) for gusts >= thresholdKmh;
- * 0 / falsy threshold = off. Hours without gust data never trigger. */
-function windBits(g, thresholdKmh) {
+/* 4.1.0: Beaufort scale. Lower bounds in km/h of forces 1..12. */
+var BFT_KMH = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
+function kmhToBft(v) {
+	if (v === null || v === undefined || isNaN(v)) return null;
+	var b = 0;
+	while (b < BFT_KMH.length && v >= BFT_KMH[b]) b++;
+	return b;
+}
+/* Sustained wind per hour (km/h). Without a sustained value the gust is
+ * scaled down by a typical gust factor of 1.5. */
+var GUST_FACTOR = 1.5;
+function windAt(g, i) {
+	var w = g.wind ? g.wind[i] : null;
+	if (w !== null && w !== undefined) return w;
+	var gu = g.gust ? g.gust[i] : null;
+	return gu === null || gu === undefined ? null : gu / GUST_FACTOR;
+}
+/** Beaufort per hour, 0 for hours without data. */
+function bftArray(g) {
+	var out = [];
+	for (var i = 0; i < HOURS; i++) { var b = kmhToBft(windAt(g, i)); out.push(b === null ? 0 : b); }
+	return out;
+}
+
+/* Wind-event bitmask (bit i = hour i). 4.1.0: sustained wind >= thrBft
+ * Beaufort (was gusts in km/h); 0 / falsy = off. Hours without data never
+ * trigger. */
+function windBits(g, thrBft) {
 	var b = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-	if (!thresholdKmh || !g.gust) return b;
+	if (!thrBft) return b;
 	for (var i = 0; i < HOURS; i++) {
-		var v = g.gust[i];
-		if (v !== null && v !== undefined && v >= thresholdKmh) b[i >> 3] |= 1 << (i & 7);
+		var v = kmhToBft(windAt(g, i));
+		if (v !== null && v >= thrBft) b[i >> 3] |= 1 << (i & 7);
 	}
 	return b;
 }
@@ -152,8 +178,8 @@ function fillFrom(g, src, maxSlot) {
 		var j = slot(src, g.time[i]);
 		if (j < 0 || src.temp[j] === null) continue;
 		fields.forEach(function (f) { if (src[f]) g[f][i] = src[f][j]; });
-		['cloud_low', 'cloud_mid', 'cloud_high', 'visibility_m', 'shortwave', 'gust', 'cape', 'thunder_prob', 'snowfall', 'rh'].forEach(function (f) {
-			if (src[f] && !g[f] && (f === 'gust' || f === 'cape' || f === 'thunder_prob' || f === 'snowfall' || f === 'rh')) g[f] = nulls();
+		['cloud_low', 'cloud_mid', 'cloud_high', 'visibility_m', 'shortwave', 'gust', 'wind', 'cape', 'thunder_prob', 'snowfall', 'rh'].forEach(function (f) {
+			if (src[f] && !g[f] && (f === 'gust' || f === 'wind' || f === 'cape' || f === 'thunder_prob' || f === 'snowfall' || f === 'rh')) g[f] = nulls();
 			if (g[f] && src[f]) g[f][i] = src[f][j];
 		});
 	}
@@ -340,7 +366,8 @@ function thickBits(g) {
  * @param {boolean} fogOn   Fog indicator setting (promotes fog hours to WMO 45
  *                          so the weather-event strip shows them too)
  * @param {number} nowSec
- * @param {number} [windKmh] gust threshold for the wind event (0 = off, 2.9.3)
+ * @param {number} [windBft] sustained-wind threshold for the wind event in
+ *                          Beaufort (0 = off; 4.1.0, was gusts in km/h)
  * @param {number} [fogVis]  fog level: max visibility in m (1000 default, 500, 200; 2.9.4).
  *                           Stricter levels only narrow the provider's fog hours;
  *                           fog codes 45/48 and hours without visibility data stay fog.
@@ -361,7 +388,7 @@ function hasMm(a) {
 	return false;
 }
 
-function toPayload(g, unit, fogOn, nowSec, windKmh, fogVis) {
+function toPayload(g, unit, fogOn, nowSec, windBft, fogVis) {
 	var f = unit === 'fahrenheit';
 	function T(v) { return v === null ? null : (f ? v * 9 / 5 + 32 : v); }
 	function arr(a, conv) {
@@ -412,7 +439,8 @@ function toPayload(g, unit, fogOn, nowSec, windKmh, fogVis) {
 		hourly_weather_code: codes,
 		shortwave_radiation: arr(g.shortwave),
 		fog_bits: fogBytes,
-		wind_bits: windBits(g, windKmh),
+		wind_bits: windBits(g, windBft),
+		wind_bft: bftArray(g), /* 4.1.0 */
 		storm_bits: stormBits(g),
 		/* 2.9.6: hourly amount, 0.1 mm/h steps capped at 25.5 (uint8). */
 		precip_mm: packMm(g.precip),
@@ -452,5 +480,5 @@ module.exports = {
 	nulls: nulls, isFogWmo: isFogWmo, saneSnow: saneSnow, wetBulb: wetBulb, apparentTemp: apparentTemp, sunTimes: sunTimes,
 	fillFrom: fillFrom, finalize: finalize, toPayload: toPayload,
 	packMm: packMm, hasMm: hasMm, sunElevation: sunElevation, clearSkyGhi: clearSkyGhi, thickLevel: thickLevel, thickBits: thickBits,
-	THICK_LIGHT_KT: THICK_LIGHT_KT, THICK_THICK_KT: THICK_THICK_KT, THICK_MIN_ELEV: THICK_MIN_ELEV, THICK_RAIN_MM: THICK_RAIN_MM, msToKmh: msToKmh, windBits: windBits, stormBits: stormBits, STRONG_CAPE: STRONG_CAPE, STRONG_THUNDER_PROB: STRONG_THUNDER_PROB,
+	THICK_LIGHT_KT: THICK_LIGHT_KT, THICK_THICK_KT: THICK_THICK_KT, THICK_MIN_ELEV: THICK_MIN_ELEV, THICK_RAIN_MM: THICK_RAIN_MM, msToKmh: msToKmh, windBits: windBits, kmhToBft: kmhToBft, bftArray: bftArray, windAt: windAt, BFT_KMH: BFT_KMH, stormBits: stormBits, STRONG_CAPE: STRONG_CAPE, STRONG_THUNDER_PROB: STRONG_THUNDER_PROB,
 };

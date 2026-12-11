@@ -272,11 +272,16 @@ check('OWM 2.5 city.timezone -> utcOffsetS', owmTz.utcOffsetS, 32400);
 /* ---- 2.9.3: wind gusts per provider (km/h) + wind bitmask ---- */
 var omG = JSON.parse(JSON.stringify(om));
 omG.hourly.wind_gusts_10m = t72.map(function (_, i) { return i === 24 ? 55 : i === 25 ? 49.9 : 20; });
+omG.hourly.wind_speed_10m = t72.map(function (_, i) { return i === 24 ? 50 : i === 25 ? 49.9 : 10; });
 var gG = W.PROVIDERS.openmeteo.parse(omG, CTX);
 check('Gust OM wind_gusts_10m (km/h)', [gG.gust[24], gG.gust[25], gG.gust[30]], [55, 49.9, 20]);
 check('Gust OM URL asks wind_gusts_10m in km/h', [/wind_gusts_10m/.test(W.PROVIDERS.openmeteo.buildUrl(46.3, 7, {})), /wind_speed_unit=kmh/.test(W.PROVIDERS.openmeteo.buildUrl(46.3, 7, {}))], [true, true]);
-check('Wind bits >= 50 km/h (49.9 not)', P.toPayload(gG, 'celsius', true, NOW, 50).wind_bits, [0, 0, 0, 1, 0, 0, 0, 0, 0]);
-check('Wind bits off (0) / threshold 40', [P.toPayload(gG, 'celsius', true, NOW, 0).wind_bits.join(''), P.toPayload(gG, 'celsius', true, NOW, 40).wind_bits[3]], ['000000000', 3]);
+/* 4.1.0: sustained wind in Beaufort (50 km/h = 7, 49.9 = 6). */
+check('Wind bits >= 7 Bft (49.9 km/h is 6)', P.toPayload(gG, 'celsius', true, NOW, 7).wind_bits, [0, 0, 0, 1, 0, 0, 0, 0, 0]);
+check('Wind bits off (0) / threshold 6 Bft', [P.toPayload(gG, 'celsius', true, NOW, 0).wind_bits.join(''), P.toPayload(gG, 'celsius', true, NOW, 6).wind_bits[3]], ['000000000', 3]);
+check('Beaufort bounds', [0, 0.9, 1, 5.9, 6, 38.9, 39, 49.9, 50, 61.9, 62, 117.9, 118, 200].map(P.kmhToBft), [0, 0, 1, 1, 2, 5, 6, 6, 7, 7, 8, 11, 12, 12]);
+check('Beaufort array from sustained wind; gusts / 1.5 without it', [P.toPayload(gG, 'celsius', true, NOW, 6).wind_bft.slice(24, 27),
+	P.bftArray({ wind: null, gust: [60, null].concat(P.nulls().slice(2)) }).slice(0, 2)], [[7, 6, 2], [6, 0]]);
 check('Wind bits: no gust data never triggers', P.windBits(P.emptyGrid('meteoblue', NOW), 40), [0, 0, 0, 0, 0, 0, 0, 0, 0]);
 var tsG = [{ time: iso(H0 + 13 * 3600), data: { instant: { details: { air_temperature: 0, wind_speed_of_gust: 15 } }, next_1_hours: { summary: { symbol_code: 'lightsnow' }, details: { precipitation_amount: 0.3 } } } },
 	{ time: iso(H0 + 14 * 3600), data: { instant: { details: { air_temperature: 0, wind_speed_of_gust: 5 } }, next_1_hours: { summary: { symbol_code: 'snow' }, details: { precipitation_amount: 1 } } } },
@@ -295,8 +300,8 @@ check('Gust WeatherAPI gust_kph', [waG.gust[13], waG.gust[14]], [61, 10]);
 var geoG = P.emptyGrid('geosphere', NOW); for (var gi = 12; gi < 40; gi++) geoG.temp[gi] = 5;
 W.blend(geoG, gG);
 check('Gust GeoSphere filled from Open-Meteo blend', [geoG.gust[24], geoG.gust[11]], [55, 20]);
-check('Gust caps: Meteoblue none, others yes', Object.keys(W.CAPS).map(function (k) { return k + ':' + W.CAPS[k].gust; }).sort(),
-	['geosphere:true', 'meteoblue:false', 'metno:true', 'openmeteo:true', 'owm:true', 'tomorrow:true', 'weatherapi:true']);
+check('Wind caps: every provider has wind (4.1.0: Meteoblue windspeed)', Object.keys(W.CAPS).map(function (k) { return k + ':' + W.CAPS[k].gust; }).sort(),
+	['geosphere:true', 'meteoblue:true', 'metno:true', 'openmeteo:true', 'owm:true', 'tomorrow:true', 'weatherapi:true']);
 check('Meteoblue fixture has no gusts', MB.parse(mbFix(true), CTX).gust, null);
 check('wxsend sends WEATHER_WIND (9 bytes)', require('../src/pkjs/wxsend.js').buildWeatherDict({ wind_bits: [1, 2], fetch_time: NOW }).WEATHER_WIND, [1, 2, 0, 0, 0, 0, 0, 0, 0]);
 

@@ -248,27 +248,27 @@ module.exports = [
 				"defaultValue": 24,
 				"options": [
 					{
-						"label": "12 h",
+						"label": "12 h ahead · 2 h past",
 						"value": 12
 					},
 					{
-						"label": "18 h",
+						"label": "18 h ahead · 2 h past",
 						"value": 18
 					},
 					{
-						"label": "24 h",
+						"label": "24 h ahead · 3 h past",
 						"value": 24
 					},
 					{
-						"label": "36 h",
+						"label": "36 h ahead · 5 h past",
 						"value": 36
 					},
 					{
-						"label": "48 h",
+						"label": "48 h ahead · 6 h past",
 						"value": 48
 					}
 				],
-				"description": "Hours ahead. A quarter of that is shown as past (24 h → 6 h past)."
+				"description": "The past is narrow: it holds the temperature labels and is drawn dimmer."
 			},
 			{
 				"type": "toggle",
@@ -416,8 +416,12 @@ module.exports = [
 				"type": "select",
 				"messageKey": "SETTING_RAIN_HEIGHT",
 				"label": "Rain chart",
-				"defaultValue": 0,
+				"defaultValue": 3,
 				"options": [
+					{
+						"label": "Amount + colour probability",
+						"value": 3
+					},
 					{
 						"label": "Probability",
 						"value": 0
@@ -431,7 +435,7 @@ module.exports = [
 						"value": 2
 					}
 				],
-				"description": "<b>Probability</b>: taller bar = higher chance.<br><b>Amount + checked dots</b>: taller bar = more rain (full at 8 mm/h); the chance is the shading inside the bar (solid 70 %+, checkered 40 %+, dotted below).<br><b>Amount + line</b>: solid bars for the amount and a thin orange line for the chance, drawn down from the top like the bars (lower line = higher chance)."
+				"description": "<b>Amount + colour</b>: taller bar = more rain (full at 8 mm/h); a brighter colour = higher chance (under 30 %, 30–60 %, over 60 %).<br><b>Probability</b>: taller bar = higher chance.<br><b>Amount + checked dots</b>: taller bar = more rain (full at 8 mm/h); the chance is the shading inside the bar (solid 70 %+, checkered 40 %+, dotted below).<br><b>Amount + line</b>: solid bars for the amount and a thin orange line for the chance, drawn down from the top like the bars (lower line = higher chance)."
 			},
 			{
 				"type": "select",
@@ -534,62 +538,45 @@ module.exports = [
 			},
 			{
 				"type": "select",
-				"messageKey": "SETTING_WIND_GUST",
-				"label": "Wind gusts",
-				"defaultValue": "50",
+				"messageKey": "SETTING_WIND_BFT",
+				"label": "Strong wind",
+				"defaultValue": "6",
 				"options": [
 					{
 						"label": "Off",
 						"value": "0"
 					},
 					{
-						"label": "40 km/h and above",
-						"value": "40"
+						"label": "5 Bft and above",
+						"value": "5"
 					},
 					{
-						"label": "50 km/h and above (Beaufort 7)",
-						"value": "50"
+						"label": "6 Bft and above",
+						"value": "6"
 					},
 					{
-						"label": "60 km/h and above",
-						"value": "60"
+						"label": "7 Bft and above",
+						"value": "7"
 					},
 					{
-						"label": "75 km/h and above (Beaufort 9)",
-						"value": "75"
+						"label": "8 Bft and above",
+						"value": "8"
 					}
 				],
-				"description": "Marks hours with strong gusts as a wind event."
-			},
-			{
-				"type": "select",
-				"messageKey": "SETTING_INFILL_MODE",
-				"label": "Temperature fill",
-				"defaultValue": 0,
-				"options": [
-					{
-						"label": "Future only",
-						"value": 0
-					},
-					{
-						"label": "Past only",
-						"value": 1
-					},
-					{
-						"label": "Full",
-						"value": 2
-					},
-					{
-						"label": "None",
-						"value": 3
-					}
-				]
+				"description": "Sustained wind on the Beaufort scale (6 Bft = 39–49 km/h). Marks those hours as a wind event with the Beaufort number; above 7 Bft it turns light red."
 			},
 			{
 				"type": "toggle",
 				"messageKey": "SETTING_FEELS_LIKE",
 				"label": "Show feels-like line",
 				"description": "Dashed line on the temperature chart for the feels-like (apparent) temperature. Off: only the real temperature is drawn and the chart uses its full height.",
+				"defaultValue": true
+			},
+			{
+				"type": "toggle",
+				"messageKey": "SETTING_SHOW_HOURS",
+				"label": "Show hours",
+				"description": "Hour labels every 3 h under the temperature chart.",
 				"defaultValue": true
 			},
 			{
@@ -644,11 +631,7 @@ module.exports = [
 						"value": 0
 					}
 				],
-				"description": "Up to 3 rows: an ICS link or the next alarm. http:// and webcal:// links are fetched over https; an http:// link falls back to plain http if https fails (some phones block plain http)."
-			},
-			{
-				"type": "text",
-				"defaultValue": "<details><summary>How to get an ICS link</summary><small>• Google: Settings → your calendar → Integrate → Secret address in iCal format<br>• Outlook: Calendar → Share → Publish → ICS link<br>• iCloud: Calendar sharing → Public calendar → copy link (webcal:// works)</small></details>"
+				"description": "Events come from your phone's calendars through the Pebble app (needs a Pebble app with calendar access; older apps show no events). Up to 3 rows: a calendar or the next alarm. The next event within 12 h also shows above the clock."
 			},
 			{
 				"type": "text",
@@ -661,7 +644,7 @@ module.exports = [
 				"defaultValue": "0",
 				"options": [
 					{
-						"label": "Calendar link",
+						"label": "Calendar",
 						"value": "0"
 					},
 					{
@@ -673,11 +656,12 @@ module.exports = [
 			},
 			{
 				"type": "input",
-				"messageKey": "SETTING_CALENDAR_ICS_URL",
-				"label": "ICS link",
+				"messageKey": "SETTING_CALENDAR_NAME_1",
+				"label": "Calendar name",
 				"defaultValue": "",
+				"description": "As named on your phone. Blank: every calendar not named in another row.",
 				"attributes": {
-					"placeholder": "https://…/basic.ics",
+					"placeholder": "Work",
 					"autocomplete": "off"
 				}
 			},
@@ -732,7 +716,7 @@ module.exports = [
 						"value": 10
 					},
 					{
-						"label": "Deep red",
+						"label": "Melon",
 						"value": 11
 					},
 					{
@@ -784,7 +768,7 @@ module.exports = [
 				"defaultValue": "0",
 				"options": [
 					{
-						"label": "Calendar link",
+						"label": "Calendar",
 						"value": "0"
 					},
 					{
@@ -795,11 +779,12 @@ module.exports = [
 			},
 			{
 				"type": "input",
-				"messageKey": "SETTING_CALENDAR_ICS_URL_2",
-				"label": "ICS link",
+				"messageKey": "SETTING_CALENDAR_NAME_2",
+				"label": "Calendar name",
 				"defaultValue": "",
+				"description": "As named on your phone. Blank: every calendar not named in another row.",
 				"attributes": {
-					"placeholder": "https://…/basic.ics",
+					"placeholder": "Work",
 					"autocomplete": "off"
 				}
 			},
@@ -854,7 +839,7 @@ module.exports = [
 						"value": 10
 					},
 					{
-						"label": "Deep red",
+						"label": "Melon",
 						"value": 11
 					},
 					{
@@ -906,7 +891,7 @@ module.exports = [
 				"defaultValue": "0",
 				"options": [
 					{
-						"label": "Calendar link",
+						"label": "Calendar",
 						"value": "0"
 					},
 					{
@@ -917,11 +902,12 @@ module.exports = [
 			},
 			{
 				"type": "input",
-				"messageKey": "SETTING_CALENDAR_ICS_URL_3",
-				"label": "ICS link",
+				"messageKey": "SETTING_CALENDAR_NAME_3",
+				"label": "Calendar name",
 				"defaultValue": "",
+				"description": "As named on your phone. Blank: every calendar not named in another row.",
 				"attributes": {
-					"placeholder": "https://…/basic.ics",
+					"placeholder": "Work",
 					"autocomplete": "off"
 				}
 			},
@@ -976,7 +962,7 @@ module.exports = [
 						"value": 10
 					},
 					{
-						"label": "Deep red",
+						"label": "Melon",
 						"value": 11
 					},
 					{
@@ -1081,8 +1067,13 @@ module.exports = [
 					{
 						"label": "Light",
 						"value": 1
+					},
+					{
+						"label": "Auto",
+						"value": 2
 					}
-				]
+				],
+				"description": "Auto: light from sunrise to sunset, dark at night and without weather data."
 			},
 			{
 				"type": "toggle",
@@ -1114,21 +1105,28 @@ module.exports = [
 						"value": 0
 					},
 					{
-						"label": "Normal",
+						"label": "On",
 						"value": 1
-					},
-					{
-						"label": "Bold",
-						"value": 2
 					}
 				]
+			},
+			{
+				"type": "toggle",
+				"messageKey": "SETTING_SHOW_SLEEP",
+				"label": "Show sleep",
+				"description": "Last night's sleep on the date line (after noon: today's naps if at least 1 h).",
+				"defaultValue": true
 			},
 			{
 				"type": "select",
 				"messageKey": "SETTING_DATE_FORMAT",
 				"label": "Date format",
-				"defaultValue": "%A, %b %d",
+				"defaultValue": "%a %d",
 				"options": [
+					{
+						"label": "Mon 15",
+						"value": "%a %d"
+					},
 					{
 						"label": "Monday, 1/15",
 						"value": "%A, %m/%d"

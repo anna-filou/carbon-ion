@@ -17,7 +17,7 @@ Developed by **Nils Reich** ([@nilsreichhard](https://github.com/nilsreichhard))
 - **Hourly Timeline Axis Scale**: Bottom ticks marking hourly intervals (3px) and solar noon/midnight milestones (5px).
 - **Dead-Center Time & Zero-Overlap Status Icons**: Large bold digital clock with date below, city and condition icon above, and dedicated left margin for Bluetooth alert and Quiet Time bell runes.
 - **Daily Step Counter**: Compact thousands count (`1`, `2`, `10`) centered on the right of the clock row; hidden under 1k steps.
-- **Timeline Calendar Events**: Up to **3 ICS calendars**, each with its own color. Events draw on the **daylight** track as a short bar (start-only) or solid duration block. (WMO weather icons live on `event_layer`, not calendar events.)
+- **Timeline Calendar Events**: your phone's calendars through the Pebble app's calendar plugin (4.1.0; needs a Pebble app with plugin support), up to **3 rows**, each with its own color. Events draw on the **daylight** track as a short bar (start-only) or solid duration block. (WMO weather icons live on `event_layer`, not calendar events.)
 - **Precipitation & Cloud Density Tracks**: Inverted rain histogram and vector cloud lobes.
 - **Theme Parity**: Full Dark Theme and Light Theme support.
 
@@ -29,7 +29,7 @@ Configurable on your phone via Pebble app settings (Clay):
 - **Current Time Needle**: Top track & meteogram, Top track only, Bottom meteogram only, or Hidden.
 - **Timeline Battery Markers**: 20 / 10 / 5 / 0 %, 10 / 5 / 0 %, 5 / 0 %, 10 / 0 %, 0 %, or None.
 - **Calendar Events**: Blue bar at start time, Duration span, or Off.
-- **Calendars (×3)**: Paste private ICS URLs and choose a color per calendar. Leave blank / set Calendar Events Off to clear.
+- **Calendars (×3)**: Name a phone calendar per row (blank = all others) and choose a color. How the old ICS link reader worked: `docs/ics-calendar.md`.
 - **Color Theme**: Dark (Black) or Light (White).
 - **Bluetooth Disconnect Alert**: Show red alert icon when disconnected.
 - **Silent Mode Indicator**: Show muted bell icon when Quiet Time is active.
@@ -83,7 +83,7 @@ The clipboard JSON contains everything displayed in the **Debug** section, inclu
 
 Top → bottom on the root window:
 
-1. `daylight_layer` — astronomical daylight track, battery milestones, **calendar ICS event bars/blocks**
+1. `daylight_layer` — astronomical daylight track, battery milestones, **calendar event bars/blocks**
 2. `cloud_layer` — cloud cover lobes
 3. `precip_layer` — precipitation histogram
 4. `event_layer` — WMO weather condition icons (not calendar events)

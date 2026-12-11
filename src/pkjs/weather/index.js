@@ -8,6 +8,7 @@
  * @license GPL-3.0-or-later
  */
 var P = require('./provider');
+var Outlook = require('./outlook');
 var DEFAULT_FETCH_INTERVAL = require('../constants').DEFAULT_FETCH_INTERVAL;
 var PROVIDERS = {
 	openmeteo: require('./openmeteo'),
@@ -81,8 +82,23 @@ function fetchRaw(prov, o, deps, cb) {
 }
 
 function finish(g, o, deps, cb) {
+	/* 4.1.0: the outlook needs 7 days; providers other than Open-Meteo get
+	 * the daily rows from one extra Open-Meteo request. A failure only
+	 * shortens the outlook to the hourly data. */
+	if (!g.daily && o.lat !== undefined && deps.get) {
+		var om = PROVIDERS.openmeteo;
+		deps.get(om.buildDailyUrl(o.lat, o.lon), {}, function (err, text) {
+			var rows = null;
+			if (!err) { try { rows = om.parseDaily(JSON.parse(text).daily); } catch (e) { rows = null; } }
+			if (!rows) deps.log('wx_daily', 'open-meteo daily unavailable');
+			g.daily = rows || [];
+			finish(g, o, deps, cb);
+		});
+		return;
+	}
 	writeJson(deps.store, PREV_GRID, { lat: o.lat, lon: o.lon, grid: g });
-	var p = P.toPayload(g, o.unit, o.fogOn, o.now, o.windKmh, o.fogVis);
+	var p = P.toPayload(g, o.unit, o.fogOn, o.now, o.windBft, o.fogVis);
+	p.outlook = Outlook.pack(Outlook.compute(g, o.now, o.windBft, g.daily));
 	var pv = PROVIDERS[g.provider];
 	p.attribution = pv ? (pv.attributionFor ? pv.attributionFor(o) : pv.attribution) : '';
 	cb(null, p, g);
@@ -100,6 +116,7 @@ function blend(g, om) {
 		if (g.precip[i] === null) g.precip[i] = om.precip[j];
 		if (om.cape) { if (!g.cape) g.cape = P.nulls(); if (g.cape[i] === null) g.cape[i] = om.cape[j]; }
 		if (om.gust) { if (!g.gust) g.gust = P.nulls(); if (g.gust[i] === null) g.gust[i] = om.gust[j]; }
+		if (om.wind) { if (!g.wind) g.wind = P.nulls(); if (g.wind[i] === null) g.wind[i] = om.wind[j]; }
 		if (om.visibility_m) { if (!g.visibility_m) g.visibility_m = P.nulls(); g.visibility_m[i] = om.visibility_m[j]; }
 	}
 	['sunrise', 'sunset', 'sunriseLocal', 'sunsetLocal', 'utcOffsetS', 'current_code'].forEach(function (k) { if (g[k] === null || g[k] === undefined) g[k] = om[k]; });
@@ -146,7 +163,7 @@ function run(prov, o, deps, cb) {
 }
 
 /**
- * @param {Object} o {provider, apiKey, model, lat, lon, now, unit, fogOn, fogVis, windKmh}
+ * @param {Object} o {provider, apiKey, model, lat, lon, now, unit, fogOn, fogVis, windBft}
  * @param {Object} deps
  * @param {Function} cb (err, payload, grid)
  */
