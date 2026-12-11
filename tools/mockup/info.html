@@ -20,7 +20,7 @@ li{margin:2px 0}
   <div class="small"><canvas id="b1" width="200" height="228"></canvas><span>actual size (1&times;)</span></div>
   <ul>
    <li>Replaces the date line: <b>Wed 9 | steps 450 | sleep 9h 33</b></li>
-   <li>Shoe and sleeping-moon icons are 1-bit pixel art (no emoji), bottom-aligned to the digits</li>
+   <li>Footprints in <b>Malachite</b> (#00FF55), crescent moon in <b>Lavender Indigo</b> (#AA55FF): Pebble palette colours, 1-bit pixel art</li>
    <li>Separators: dark grey bars. Steps removed from the right of the clock (now in this line)</li>
    <li>Everything else as in the previous proposal (rain chart 20 px, bigger fog, bold city)</li>
   </ul></div>
@@ -69,20 +69,28 @@ const SHOE_S=["###.........","###.........","####........","##.###......","###.#
 function moonBits(n){const r=[];const R=n/2-0.5;for(let y=0;y<n;y++){let s='';for(let x=0;x<n;x++){
   const a=(x-R)**2+(y-R)**2<=R*R+0.5, b=(x-R-n*0.33)**2+(y-R+n*0.2)**2<=(R*0.95)**2;s+=(a&&!b)?'#':'.';}r.push(s);}return r;}
 const Z=["####","..#.",".#..","####"];
+
+function feetBits(big){
+  const f=big?["#.#.#.","......",".####.","######","######","######",".#####","..###.","......","..###.","..###.","..##.."]
+             :["#.#..",".....",".###.","#####","#####",".####","..##.",".....","..##.","..##."];
+  const fw=f[0].length,gap=1,dy=big?3:2,w=fw*2+gap,h=f.length+dy;
+  const g=Array.from({length:h},()=>Array(w).fill('.'));
+  f.forEach((r,j)=>[...r].forEach((c,i)=>{if(c=='#'){g[j][fw-1-i]='#';g[j+dy][i+fw+gap]='#';}}));
+  return g.map(r=>r.join(''));}
 function bits(ctx,b,x,y,c){b.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch=='#')px(ctx,x+i,y+j,c);}));}
 function tw(s,w,cap){const c=off();c.font=`${w} ${cap/CAP}px G`;return Math.round(c.measureText(s).width);}
 function infoLine(ctx,top,P){
   const cap=P.dateCap,w=P.dateW,big=cap>=15;
-  const shoe=big?SHOE:SHOE_S, moon=moonBits(big?14:11);
-  const segs=[['t','Wed 9'],['sep'],['i',shoe,P.iconCol],['g',3],['t','450'],['sep'],['moon',moon],['g',3],['t','9h 33']];
+  const shoe=feetBits(big), moon=moonBits(big?14:11);
+  const segs=[['t','Wed 9'],['sep'],['i',shoe,P.iconCol],['g',3],['t','450'],['sep'],['moon',moon],['g',4],['t','9h 33']];
   const sepW=big?11:11;
-  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?sepW:s[0]=='g'?s[1]:s[0]=='i'?s[1][0].length:s[1][0].length+5;
+  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?sepW:s[0]=='g'?s[1]:s[0]=='i'?s[1][0].length:s[1][0].length;
   let total=segs.reduce((a,s)=>a+wid(s),0);let x=Math.round((W-total)/2);
   for(const s of segs){const sw=wid(s);
     if(s[0]=='t')txt(ctx,s[1],{weight:w,cap,x,top});
     else if(s[0]=='sep')rect(ctx,x+(sw>>1),top-1,big?2:1,cap+2,P_.dg);
     else if(s[0]=='i')bits(ctx,s[1],x,top+cap-s[1].length,P.iconCol);
-    else if(s[0]=='moon'){bits(ctx,s[1],x,top+cap-s[1].length,P.sleepCol);bits(ctx,Z,x+s[1][0].length+1,top-1,P.sleepCol);}
+    else if(s[0]=='moon'){bits(ctx,s[1],x,top+cap-s[1].length,P.sleepCol);}
     x+=sw;}
   return total;
 }
@@ -163,8 +171,8 @@ const NEW={dayH:18,cloudH:14,rainH:20,evH:16,fogBig:true,fogTick:3,cityW:700,cit
   digitTop:25,stepW:700,stepCap:GCAP[24],kCap:GCAP[18],stepTop:3,dateW:700,dateCap:GCAP[24],dateGap:8,
   hlCap:GCAP[18],hlW:700,labelX:35};
 Promise.all(['400 20px G','700 20px G'].map(f=>document.fonts.load(f))).then(()=>document.fonts.load('20px I','')).then(()=>{
-  const A={...NEW,info:true,iconCol:'#fff',sleepCol:'#fff'};
-  const B={...NEW,info:true,dateCap:GCAP[18],iconCol:'#fff',sleepCol:'#fff'};
+  const A={...NEW,info:true,iconCol:'#00ff55',sleepCol:'#aa55ff'};
+  const B={...NEW,info:true,dateCap:GCAP[18],iconCol:'#00ff55',sleepCol:'#aa55ff'};
   for(const [id,P] of [['a',A],['a1',A],['b',B],['b1',B]])face(document.getElementById(id).getContext('2d'),P);
   document.body.dataset.ready=1;});
 </script></body></html>
