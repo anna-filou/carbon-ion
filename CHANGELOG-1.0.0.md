@@ -53,6 +53,7 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - The next alarm is its own toggle (Alarm section) with colour and position, independent of calendar events. It shows the watch's own next alarm (built-in Alarms app).
 - The Android companion app is gone, and with it the phone alarm on the date line and the "exchange messages with the companion app" permission.
 - Refresh every 2 or 3 hours, besides 15, 30 and 60 min.
+- Backup section in the settings: copy all settings as text (API keys left out) and paste them back later (Apply, then Save).
 - The 7-day outlook uses Open-Meteo daily data when the chosen provider has no daily forecast.
 - Every provider now sends sustained wind.
 

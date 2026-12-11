@@ -253,7 +253,72 @@ module.exports = function () {
 		showIf(calItem('SETTING_ALARM_PLACE'), alarmOn);
 	}
 
+	/* 1.0.0: backup. Export: every setting as JSON text to copy; API keys,
+	 * the cache wipe and the advanced toggle are left out. Import: paste that
+	 * text and Apply fills the form; Save then stores and sends it. */
+	var BACKUP_SKIP = /API_KEY|SETTING_CLEAR_CACHE|SETTING_SHOW_ADVANCED_OPTIONS/;
+	function backupItems() {
+		return clayConfig.getAllItems().filter(function (it) {
+			return it.messageKey && !BACKUP_SKIP.test(it.messageKey);
+		});
+	}
+	function exportText() {
+		var s = {};
+		backupItems().forEach(function (it) { s[it.messageKey] = it.get(); });
+		return JSON.stringify({ app: 'carbon-weather', v: 1, settings: s });
+	}
+	function copyText(ta) {
+		ta.focus(); ta.select();
+		try { ta.setSelectionRange(0, ta.value.length); } catch (e) { }
+		var ok = false;
+		try { ok = document.execCommand('copy'); } catch (e) { }
+		if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(ta.value).then(function () { }, function () { });
+			ok = true;
+		}
+		return ok;
+	}
+	var TA_STYLE = 'width:100%;box-sizing:border-box;height:5.5rem;background:#333;color:#fff;border:none;' +
+		'border-radius:0.25rem;padding:0.35rem;font:0.75rem monospace;margin-top:0.5rem';
+	var BTN_STYLE = 'margin-top:0.5rem;background:#ff4700;color:#fff;border:none;border-radius:0.25rem;' +
+		'padding:0.4rem 0.9rem;font-size:0.9rem';
+	function setupBackup() {
+		var exp = clayConfig.getItemById('backup_export');
+		var imp = clayConfig.getItemById('backup_import');
+		if (!exp || !imp) return;
+		exp.set('Export: copy this text and keep it somewhere (e.g. a note). API keys are not included.' +
+			'<textarea id="bk_out" readonly style="' + TA_STYLE + '"></textarea>' +
+			'<button type="button" id="bk_copy" style="' + BTN_STYLE + '">Copy</button> <small id="bk_copied"></small>');
+		imp.set('Import: paste a copied settings text, tap Apply, then Save.' +
+			'<textarea id="bk_in" style="' + TA_STYLE + '" placeholder="{&quot;app&quot;:&quot;carbon-weather&quot;, ...}"></textarea>' +
+			'<button type="button" id="bk_apply" style="' + BTN_STYLE + '">Apply</button> <small id="bk_status"></small>');
+		var out = document.getElementById('bk_out');
+		function refresh() { if (out) out.value = exportText(); }
+		refresh();
+		backupItems().forEach(function (it) { it.on('change', refresh); });
+		document.getElementById('bk_copy').addEventListener('click', function () {
+			refresh();
+			document.getElementById('bk_copied').textContent = copyText(out) ? 'Copied.' : 'Select the text and copy it.';
+		});
+		document.getElementById('bk_apply').addEventListener('click', function () {
+			var st = document.getElementById('bk_status'), data;
+			try { data = JSON.parse(document.getElementById('bk_in').value.trim()); } catch (e) { data = null; }
+			if (!data || data.app !== 'carbon-weather' || !data.settings || typeof data.settings !== 'object') {
+				st.textContent = 'Not a Carbon Weather settings text.';
+				return;
+			}
+			var n = 0;
+			backupItems().forEach(function (it) {
+				if (!(it.messageKey in data.settings)) return;
+				try { it.set(data.settings[it.messageKey]); n++; } catch (e) { }
+			});
+			refresh();
+			st.textContent = n + ' settings applied. Tap Save to keep them.';
+		});
+	}
+
 	clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
+		setupBackup();
 		applyCalendarVisibility();
 		['SETTING_CALENDAR_SHOW', 'SETTING_ALARM_SHOW', 'SETTING_CALENDAR_NAME_1', 'SETTING_CALENDAR_NAME_2', 'SETTING_CALENDAR_NAME_3'].forEach(function (k) {
 			var it = calItem(k);

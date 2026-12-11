@@ -1261,6 +1261,25 @@ module.exports = [
 		]
 	},
 	{
+		"type": "section",
+		"items": [
+			{
+				"type": "heading",
+				"defaultValue": "Backup"
+			},
+			{
+				"type": "text",
+				"id": "backup_export",
+				"defaultValue": "<small>Settings code loads here.</small>"
+			},
+			{
+				"type": "text",
+				"id": "backup_import",
+				"defaultValue": ""
+			}
+		]
+	},
+	{
 		"type": "submit",
 		"defaultValue": "Save"
 	},
