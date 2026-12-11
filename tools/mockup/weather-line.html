@@ -22,7 +22,8 @@ li{margin:2px 0}
  <li>Above the clock: only the next precipitation (icon + "in 4h", "Tomorrow", "in 2d", or "Dry for 3d")</li>
  <li>Temperature chart: no fill. <b>Light red</b> (Sunset Orange #FF5555) = temperature, <b>dashed white</b> = feels-like, <b>blue</b> line = chance of precipitation (0–100 % over the chart height). Rain bars above stay = amount</li>
  <li>Past part of the timeline narrowed to the label column (now line at x = 22 instead of 40); now line white</li>
- <li>Night (sunset → sunrise) cross-hatched in dark grey behind the lines</li>
+ <li>Night (sunset → sunrise) cross-hatched in dark grey: in the chart and in the upper strips (clouds, rain, events)</li>
+ <li>Chance of precipitation: Picton Blue line with a <b>50 % Cobalt</b> (#0055AA) checker fill underneath (Pebble has no alpha, so dithering stands in for transparency)</li>
  <li>Hour labels every 3 h under the chart (Gothic 14 Bold, light grey) (new setting <b>Show hours</b>; off = ticks only, chart gets the 11 px back)</li>
  <li>Bottom: date left, steps centre, sleep right (Gothic 18 Bold)</li>
 </ul>
@@ -141,6 +142,10 @@ function face(ctx,S){
   [ss,hx(17.3)].forEach(x=>rect(ctx,x,ly-4,1,9,'#fff'));
   ctx.fillStyle='#000';ctx.beginPath();ctx.arc(hx(11)+.5,ly+.5,4,0,7);ctx.fill();
   ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.beginPath();ctx.arc(hx(11)+.5,ly+.5,3,0,7);ctx.stroke();
+  // night hatch in the upper strips (below the daylight track down to the time block)
+  {const n1=hx(7),n2=hx(17.3),y1=P.dayH,y2=P.dayH+P.cloudH+P.rainH+P.evH;
+   for(let y=y1;y<y2;y++)for(let x=Math.max(n1,0);x<Math.min(n2,W);x++)if((x+y)%5==0)px(ctx,x,y,P_.dg);
+   rect(ctx,n1,y1,1,y2-y1,P_.dg);rect(ctx,n2,y1,1,y2-y1,P_.dg);}
   // clouds (cover per scenario: scallops only where cloudy)
   const cy0=P.dayH+1;
   for(let x=0;x<W;x++){if(!S.cloud(x/W*24-PAST))continue;const ph=x%5;rect(ctx,x,cy0,1,(ph==0||ph==4)?2:3,'#fff');if(ph==2)rect(ctx,x,cy0+3,1,1,'#fff');}
@@ -169,6 +174,9 @@ function face(ctx,S){
   // temp chart
   const T0=172,HR=11,TH=56-HR,lo=Math.min(...feels)-0.5,hi=Math.max(...temps)+0.3;
   const ty=t=>T0+3+(1-(t-lo)/(hi-lo))*(TH-8);
+  // precip chance area: Cobalt fill under the line (drawn first, hatch and lines on top)
+  {const pr=x=>{const h=x/W*24-PAST,i=Math.floor(h),f=h-i;return S.prob(i)*(1-f)+S.prob(i+1)*f;};
+   for(let x=0;x<W;x++){const y=Math.round(T0+TH-2-pr(x)/100*(TH-4));for(let yy=y;yy<T0+TH;yy++)if((x+yy)&1)px(ctx,x,yy,P_.cobalt);}}
   // night: diagonal hatch between sunset and sunrise (plot area only)
   {const n1=hx(7),n2=hx(17.3);
    for(let y=T0;y<T0+TH;y++)for(let x=Math.max(n1,0);x<Math.min(n2,W);x++)if((x+y)%5==0)px(ctx,x,y,P_.dg);
