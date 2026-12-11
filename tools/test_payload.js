@@ -119,7 +119,7 @@ check('Fog and wind still refetch (phone-side)', [settings.weatherSettingsChange
 var capsT = require('../src/pkjs/weather/caps.js');
 check('Tornado toggle shown only for providers reporting WMO 19/99', Object.keys(capsT).filter(function (k) { return capsT[k].tornado; }).sort(), ['geosphere', 'openmeteo', 'owm']);
 var setSrc = require('fs').readFileSync(__dirname + '/../src/c/modules/settings.h', 'utf8');
-check('Settings struct: event_hide, rain_height, cloud_thick, leading_zero, phone_alarm_off, feels_like_off, theme_auto, hours_off, sleep_off, moon_phase appended last (upgrade keeps defaults 0)', /uint8_t event_hide;[^\n]*\n\tuint8_t rain_height;[^\n]*\n\tuint8_t cloud_thick;[^\n]*\n[^\n]*\n\tuint8_t leading_zero;[^\n]*\n[^\n]*\n\tuint8_t phone_alarm_off;[^\n]*\n[^\n]*\n\tuint8_t feels_like_off;[^\n]*\n[^\n]*\n\tuint8_t theme_auto;[^\n]*\n[^\n]*\n\tuint8_t hours_off;[^\n]*\n\tuint8_t sleep_off;[^\n]*\n\tuint8_t moon_phase;[^\n]*\n[^\n]*\n\} Settings;/.test(setSrc), true);
+check('Settings struct: event_hide, rain_height, cloud_thick, leading_zero, phone_alarm_off, feels_like_off, theme_auto, hours_off, sleep_off, moon_phase, flick_ranges appended last (upgrade keeps defaults 0)', /uint8_t event_hide;[^\n]*\n\tuint8_t rain_height;[^\n]*\n\tuint8_t cloud_thick;[^\n]*\n[^\n]*\n\tuint8_t leading_zero;[^\n]*\n[^\n]*\n\tuint8_t phone_alarm_off;[^\n]*\n[^\n]*\n\tuint8_t feels_like_off;[^\n]*\n[^\n]*\n\tuint8_t theme_auto;[^\n]*\n[^\n]*\n\tuint8_t hours_off;[^\n]*\n\tuint8_t sleep_off;[^\n]*\n\tuint8_t moon_phase;[^\n]*\n[^\n]*\n\tuint8_t flick_ranges;[^\n]*\n[^\n]*\n[^\n]*\n\} Settings;/.test(setSrc), true);
 /* ---- 4.0.0: optional feels-like line ---- */
 (function () {
 	var fs = require('fs');
@@ -143,6 +143,10 @@ check('Settings struct: event_hide, rain_height, cloud_thick, leading_zero, phon
 		[dashed.length, (tempC.match(/for \(int i = 1; show_apt && i <= total_hours; i\+\+\)/g) || []).length, /bool show_apt = !settings_get\(\)->feels_like_off;/.test(tempC), /if \(!show_apt\)\n\t\t\tcontinue;\n\t\tif \(apt\[i\] < t_min\)/.test(tempC)],
 		[2, 2, true, true]);
 })();
+check('1.0.0: flick ranges pack (array, JSON string, none → 0)',
+	[settings.packFlickRanges([false, false, true, true, false]), settings.packFlickRanges('[true,false,false,false,true]'),
+	 settings.packFlickRanges(undefined), settings.buildSettingsDict({ SETTING_FLICK_RANGES: [false, false, true, true, false] }).SETTING_FLICK_RANGES],
+	[12, 17, 0, 12]);
 /* ---- 1.0.0: no companion app (phone alarm removed); 2 h / 3 h refresh ---- */
 (function () {
 	var pkgJ = require('../package.json').pebble, app = require('../appinfo.json');

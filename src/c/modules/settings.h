@@ -146,6 +146,7 @@ typedef enum {
 #define KEY_SETTING_STEP_DISPLAY MESSAGE_KEY_SETTING_STEP_DISPLAY
 #define KEY_SETTING_PRECIP_SENSITIVITY MESSAGE_KEY_SETTING_PRECIP_SENSITIVITY
 #define KEY_SETTING_WEATHER_EVENT_DISPLAY MESSAGE_KEY_SETTING_WEATHER_EVENT_DISPLAY
+#define KEY_SETTING_FLICK_RANGES MESSAGE_KEY_SETTING_FLICK_RANGES /* 1.0.0: int, bits 0-4 = 12/18/24/36/48 h */
 #define KEY_SETTING_ALARM_ROWS MESSAGE_KEY_SETTING_ALARM_ROWS       /* int32: byte i = row i (bit7 alarm, bits4-5 place, bits0-3 color) */
 #define KEY_SETTING_BACKLIGHT_COLORS MESSAGE_KEY_SETTING_BACKLIGHT_COLORS
 #define KEY_SETTING_WRIST_FLICK MESSAGE_KEY_SETTING_WRIST_FLICK
@@ -237,6 +238,9 @@ typedef struct {
 	uint8_t sleep_off;                   /* 4.1.0: 1 hides the sleep time under the clock */
 	uint8_t moon_phase;                  /* 4.1.0: 1 draws the real moon phase at midnight;
 	                                      * 0 (default) a crescent */
+	uint8_t flick_ranges;                /* 1.0.0: ranges the flick cycles through, bit i =
+	                                      * 12/18/24/36/48 h; 0 (default, old blobs) = all.
+	                                      * The Range setting is always included. */
 } Settings;
 
 /* 2.8.0: false when the weather provider has no low/mid/high cloud layers;
@@ -255,7 +259,8 @@ extern bool g_high_contrast;
 
 /* Flicked range override (own persist key 7; 0 = Clay forecast_hours).
  * Cleared when Forecast Horizon changes or wrist flick is turned off.
- * Cycle 12→18→24→36→48→12; persist is debounced ~5s, flush on exit. */
+ * Cycle 12→18→24→36→48→12 over the chosen ranges (flick_ranges plus the
+ * Range setting; all when fewer than 2); persist is debounced ~5s, flush on exit. */
 void settings_cycle_forecast(void);
 uint8_t settings_effective_forecast_hours(void);
 void settings_flush(void);

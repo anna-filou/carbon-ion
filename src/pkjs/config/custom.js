@@ -223,8 +223,11 @@ module.exports = function () {
 	function applyFlickVisibility() {
 		var flick = clayConfig.getItemByMessageKey('SETTING_WRIST_FLICK');
 		var act = clayConfig.getItemByMessageKey('SETTING_FLICK_ACTION');
+		var ranges = clayConfig.getItemByMessageKey('SETTING_FLICK_RANGES');
 		if (!flick || !act) return;
-		if (normalizeBool(flick.get())) act.show(); else act.hide();
+		var on = normalizeBool(flick.get());
+		if (on) act.show(); else act.hide();
+		if (ranges) { if (on && String(act.get()) === '0') ranges.show(); else ranges.hide(); }
 	}
 
 	/* 1.0.0: calendar fields follow the toggle; Calendar 2/3 appear once the
@@ -355,6 +358,8 @@ module.exports = function () {
 		if (ocItem) ocItem.on('change', applyProviderVisibility);
 		var flickItem = clayConfig.getItemByMessageKey('SETTING_WRIST_FLICK');
 		if (flickItem) { applyFlickVisibility(); flickItem.on('change', applyFlickVisibility); }
+		var flickActItem = clayConfig.getItemByMessageKey('SETTING_FLICK_ACTION');
+		if (flickActItem) flickActItem.on('change', applyFlickVisibility);
 
 		var geocodeEnabledItem = clayConfig.getItemByMessageKey('SETTING_GEOCODE_ENABLED');
 		var useStaticItem = clayConfig.getItemByMessageKey('SETTING_USE_STATIC_LOCATION');

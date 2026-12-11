@@ -59,6 +59,7 @@ static const Settings s_defaults = {
     .hours_off = 0,  /* 4.1.0: hour labels shown */
     .sleep_off = 0,  /* 4.1.0: sleep shown */
     .moon_phase = 0, /* 4.1.0: crescent */
+    .flick_ranges = 0, /* 1.0.0: all */
 };
 
 /* 2.9.3: event_hide is appended right where the 2.9.2 struct ended (no tail
@@ -110,8 +111,7 @@ void settings_init(void) {
 			}
 		}
 	}
-	if (persist_exists(STORAGE_KEY_TAP_RANGE))
-		s_tap_range = (uint8_t)persist_read_int(STORAGE_KEY_TAP_RANGE);
+	s_tap_range = persist_exists(STORAGE_KEY_TAP_RANGE) ? (uint8_t)persist_read_int(STORAGE_KEY_TAP_RANGE) : 0;
 	if (persist_exists(STORAGE_KEY_CLOUD_OVERRIDE)) {
 		int v = persist_read_int(STORAGE_KEY_CLOUD_OVERRIDE);
 		s_cloud_override = (v == 1 || v == 2) ? (uint8_t)v : 0;
@@ -132,6 +132,7 @@ void settings_init(void) {
 		s_settings.sleep_off = 0;
 	if (s_settings.moon_phase > 1)
 		s_settings.moon_phase = 0;
+	s_settings.flick_ranges &= 0x1F;
 	if (s_settings.rain_height > RAIN_HEIGHT_AMOUNT_COLOR)
 		s_settings.rain_height = RAIN_HEIGHT_PROBABILITY;
 }
@@ -244,11 +245,39 @@ static void prv_clear_tap_range(void) {
 	prv_tap_range_write();
 }
 
+static const uint8_t s_range_opts[5] = {12, 18, 24, 36, 48};
+
+/* 1.0.0: ranges the flick visits: the chosen ones plus the Range setting,
+ * within the provider's horizon; all of them when fewer than 2 remain. */
+static uint8_t prv_flick_mask(void) {
+	uint8_t want = s_settings.flick_ranges & 0x1F, m = 0, all = 0;
+	for (int i = 0; i < 5; i++) {
+		if (s_range_opts[i] == s_settings.forecast_hours)
+			want |= (uint8_t)(1u << i);
+		if (s_range_opts[i] > g_wx_horizon_h && i > 0)
+			continue;
+		all |= (uint8_t)(1u << i);
+		if (want & (1u << i))
+			m |= (uint8_t)(1u << i);
+	}
+	int n = 0;
+	for (int i = 0; i < 5; i++)
+		n += (m >> i) & 1;
+	return n >= 2 ? m : all;
+}
+
 void settings_cycle_forecast(void) {
 	uint8_t fh = settings_effective_forecast_hours();
-	s_tap_range = (fh < 18) ? 18 : (fh < 24) ? 24 : (fh < 36) ? 36 : (fh < 48) ? 48 : 12;
-	if (s_tap_range > g_wx_horizon_h)
-		s_tap_range = 12; /* wrap: beyond the provider's data */
+	uint8_t m = prv_flick_mask();
+	s_tap_range = 0;
+	for (int i = 0; i < 5 && !s_tap_range; i++)
+		if ((m & (1u << i)) && s_range_opts[i] > fh)
+			s_tap_range = s_range_opts[i];
+	for (int i = 0; i < 5 && !s_tap_range; i++) /* wrap to the smallest */
+		if (m & (1u << i))
+			s_tap_range = s_range_opts[i];
+	if (!s_tap_range)
+		s_tap_range = 12;
 	if (s_tap_save_timer)
 		app_timer_reschedule(s_tap_save_timer, TAP_SAVE_DELAY_MS);
 	else
@@ -513,6 +542,14 @@ void settings_apply_from_message(DictionaryIterator *iter) {
 				prv_clear_overrides();
 			s_settings.flick_action = (uint8_t)a;
 		}
+	}
+
+	t = dict_find(iter, KEY_SETTING_FLICK_RANGES); /* 1.0.0 */
+	if (t) {
+		uint8_t m = (uint8_t)(settings_tuple_int(t) & 0x1F);
+		if (m != s_settings.flick_ranges)
+			prv_clear_tap_range(); /* back to the Range setting */
+		s_settings.flick_ranges = m;
 	}
 
 	t = dict_find(iter, KEY_SETTING_WRIST_FLICK);

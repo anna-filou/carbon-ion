@@ -117,6 +117,35 @@ int main(void) {
 	reset(); persist_write_int(STORAGE_KEY_CLOUD_OVERRIDE, 7); settings_init();
 	CHECK("cloud override key 9 out of range → ignored (Clay value)", settings_effective_cloud_mode() == def.cloud_display_mode);
 
+	/* 1.0.0 flick ranges: chosen ones + the Range setting; < 2 → all */
+	{
+		reset(); settings_init();
+		Settings *fs = settings_get();
+		g_wx_horizon_h = 255;
+		fs->forecast_hours = 24; fs->flick_ranges = (1 << 2) | (1 << 3); /* 24, 36 */
+		int a1, a2, a3;
+		settings_cycle_forecast(); a1 = settings_effective_forecast_hours();
+		settings_cycle_forecast(); a2 = settings_effective_forecast_hours();
+		settings_cycle_forecast(); a3 = settings_effective_forecast_hours();
+		CHECK("flick 24/36: 24 → 36 → 24 → 36", a1 == 36 && a2 == 24 && a3 == 36);
+		reset(); settings_init(); fs = settings_get();
+		fs->forecast_hours = 12; fs->flick_ranges = 1 << 3; /* 36 + Range 12 */
+		settings_cycle_forecast(); a1 = settings_effective_forecast_hours();
+		settings_cycle_forecast(); a2 = settings_effective_forecast_hours();
+		CHECK("flick 36 ticked, Range 12: 12 → 36 → 12", a1 == 36 && a2 == 12);
+		reset(); settings_init(); fs = settings_get();
+		fs->forecast_hours = 24; fs->flick_ranges = 0;
+		int seq[5];
+		for (int i = 0; i < 5; i++) { settings_cycle_forecast(); seq[i] = settings_effective_forecast_hours(); }
+		CHECK("flick none ticked: all ranges 24 → 36 → 48 → 12 → 18 → 24",
+		      seq[0] == 36 && seq[1] == 48 && seq[2] == 12 && seq[3] == 18 && seq[4] == 24);
+		reset(); settings_init(); fs = settings_get();
+		g_wx_horizon_h = 30; fs->forecast_hours = 24; fs->flick_ranges = (1 << 2) | (1 << 3);
+		settings_cycle_forecast(); a1 = settings_effective_forecast_hours();
+		CHECK("flick 24/36 with 30 h of data: 36 unavailable → all within horizon, 24 → 12", a1 == 12);
+		g_wx_horizon_h = 255;
+	}
+
 	printf("%d/%d passed\n", n - fails, n);
 	return fails ? 1 : 0;
 }

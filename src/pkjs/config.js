@@ -300,7 +300,15 @@ module.exports = [
 						"value": 1
 					}
 				],
-				"description": "Range: 12 → 18 → 24 → 36 → 48 h. Layers: 1 ↔ 3 cloud rows."
+				"description": "Range: steps through the ranges ticked below. Layers: 1 ↔ 3 cloud rows."
+			},
+			{
+				"type": "checkboxgroup",
+				"messageKey": "SETTING_FLICK_RANGES",
+				"label": "Ranges to cycle through",
+				"defaultValue": [true, true, true, true, true],
+				"options": ["12 h", "18 h", "24 h", "36 h", "48 h"],
+				"description": "Your Range setting above is always included. Fewer than 2: all ranges."
 			},
 			{
 				"type": "select",

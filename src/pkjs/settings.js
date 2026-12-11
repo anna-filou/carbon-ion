@@ -140,6 +140,19 @@ function flattenClaySettings(rawSettings) {
  * SETTING_CALENDAR_SHOW is unset and an old calendar key is stored.
  * Mutates and returns flat (unwrapped) settings.
  */
+/**
+ * 1.0.0: Clay checkboxgroup (12/18/24/36/48 h booleans) → bits 0-4 for the
+ * watch. Missing or none ticked → 0 (the watch then cycles all ranges).
+ */
+function packFlickRanges(v) {
+	if (v && typeof v === 'object' && !Array.isArray(v) && 'value' in v) v = v.value;
+	if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } }
+	if (!Array.isArray(v)) return 0;
+	var m = 0;
+	for (var i = 0; i < 5; i++) if (v[i] === true || v[i] === 'true' || v[i] === 1) m |= 1 << i;
+	return m;
+}
+
 function migrateCalendarSettings(f) {
 	if (f.SETTING_CALENDAR_SHOW !== undefined) return f;
 	var old = ['SETTING_TIMELINE_EVENT'];
@@ -565,6 +578,7 @@ function buildSettingsDict(rawSettings) {
 		(snL === SNOW_OFF ? 4 : 0) | (thL === 1 ? 8 : 0) | (snL > 0 && snL < SNOW_OFF ? snL << 4 : 0);
 	var flickAction = extractInt(rawSettings['SETTING_FLICK_ACTION']);
 	dict['SETTING_FLICK_ACTION'] = flickAction === 1 ? 1 : 0;
+	dict['SETTING_FLICK_RANGES'] = packFlickRanges(rawSettings['SETTING_FLICK_RANGES']);
 	/* 2.8.2: never refresh faster than the provider allows (quota/cadence). */
 	var provider = extractString(rawSettings['SETTING_WEATHER_PROVIDER']) || 'openmeteo';
 	var eff = weatherProviders.effectiveInterval(provider, dict['SETTING_FETCH_INTERVAL'] || DEFAULT_FETCH_INTERVAL);
@@ -618,6 +632,7 @@ function rememberProviderKey(map, provider, key, caps) {
 }
 
 module.exports = {
+	packFlickRanges: packFlickRanges,
 	migrateCalendarSettings: migrateCalendarSettings,
 	rememberProviderKey: rememberProviderKey, WX_KEYS_STORE: WX_KEYS_STORE,
 	weatherSettingsChanged: weatherSettingsChanged, WEATHER_SETTING_KEYS: WEATHER_SETTING_KEYS,
