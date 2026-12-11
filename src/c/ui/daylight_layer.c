@@ -275,6 +275,13 @@ static void prv_draw_track(const DrawCtx *d, const DayMarks *dm) {
 	}
 }
 
+/* 4.1.0: half-height of the track cleared around the sun and moon. */
+#if defined(PBL_ROUND)
+#define TRACK_CLEAR 4
+#else
+#define TRACK_CLEAR 1
+#endif
+
 /* 4.1.0: noon is a small yellow sun with 8 rays (11 x 11), so day and
  * night are easy to tell apart. */
 static void prv_draw_sun(const DrawCtx *d, int cx) {
@@ -290,7 +297,8 @@ static void prv_draw_sun(const DrawCtx *d, int cx) {
 	GColor c = d->is_light ? GColorBlack : GColorWhite;
 	GColor core = c;
 #endif
-	gx_fill_rect(ctx, &t, GRect(-7, -1, 15, 3), bg); /* track stops 2 px short of the rays */
+	/* The track stops 2 px short of the rays (round: its track is thicker). */
+	gx_fill_rect(ctx, &t, GRect(-7, -TRACK_CLEAR, 15, 2 * TRACK_CLEAR + 1), bg);
 	gx_fill_circle(ctx, &t, 0, 0, 2, c);
 	gx_fill_circle(ctx, &t, 0, 0, 1, core);
 	gx_line(ctx, &t, 0, -5, 0, -4, c);
@@ -310,9 +318,34 @@ static void prv_draw_crescent(const DrawCtx *d, int cx) {
 	GlyphXf t = prv_xf(d, cx, d->line_y);
 	GColor bg = d->is_light ? GColorWhite : GColorBlack;
 	GColor fg = d->is_light ? GColorBlack : GColorWhite;
-	gx_fill_circle(ctx, &t, 0, 0, 5, bg);
-	gx_fill_circle(ctx, &t, 0, 0, 4, fg);
-	gx_fill_circle(ctx, &t, 3, -2, 4, bg);
+	/* Lit = inside the disc and outside the bite; the bite is not painted,
+	 * so the track resumes right after the tips. Track cleared 2 px either
+	 * side of the lit pixels (3 px right: the bite opens that way). */
+	int lo = 99, hi = -99;
+	for (int dy = -4; dy <= 4; dy++)
+		for (int dx = -4; dx <= 4; dx++)
+			if (dx * dx + dy * dy <= 20 && (dx - 3) * (dx - 3) + (dy + 2) * (dy + 2) > 20) {
+				if (dx < lo) lo = dx;
+				if (dx > hi) hi = dx;
+			}
+#if defined(PBL_ROUND)
+	/* Round: clear the whole box too, over the warped copy of the strip. */
+	gx_fill_rect(ctx, &t, GRect(lo - 2, -5, hi - lo + 6, 11), bg);
+#else
+	gx_fill_rect(ctx, &t, GRect(lo - 2, -TRACK_CLEAR, hi - lo + 6, 2 * TRACK_CLEAR + 1), bg);
+#endif
+	/* One run per row (the bite only takes the right end), drawn as a line
+	 * so the rotated round version has no holes. */
+	for (int dy = -4; dy <= 4; dy++) {
+		int a = 99, b = -99;
+		for (int dx = -4; dx <= 4; dx++)
+			if (dx * dx + dy * dy <= 20 && (dx - 3) * (dx - 3) + (dy + 2) * (dy + 2) > 20) {
+				if (dx < a) a = dx;
+				if (dx > b) b = dx;
+			}
+		if (a <= b)
+			gx_line(ctx, &t, a, dy, b, dy, fg);
+	}
 }
 
 /* Solar noon suns + midnight moons. */
