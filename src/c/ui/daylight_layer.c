@@ -313,39 +313,49 @@ static void prv_draw_sun(const DrawCtx *d, int cx) {
 
 /* 4.1.0: midnight crescent (default) - a disc with a bite out of its right
  * side, whatever the real phase. */
+static bool prv_moon_lit(int dx, int dy) {
+	return dx * dx + dy * dy <= 20 && (dx - 3) * (dx - 3) + (dy + 2) * (dy + 2) > 20;
+}
+
 static void prv_draw_crescent(const DrawCtx *d, int cx) {
 	GContext *ctx = d->ctx;
 	GlyphXf t = prv_xf(d, cx, d->line_y);
 	GColor bg = d->is_light ? GColorWhite : GColorBlack;
 	GColor fg = d->is_light ? GColorBlack : GColorWhite;
-	/* Lit = inside the disc and outside the bite; the bite is not painted,
-	 * so the track resumes right after the tips. Track cleared 2 px either
-	 * side of the lit pixels (3 px right: the bite opens that way). */
-	int lo = 99, hi = -99;
-	for (int dy = -4; dy <= 4; dy++)
-		for (int dx = -4; dx <= 4; dx++)
-			if (dx * dx + dy * dy <= 20 && (dx - 3) * (dx - 3) + (dy + 2) * (dy + 2) > 20) {
-				if (dx < lo) lo = dx;
-				if (dx > hi) hi = dx;
-			}
-#if defined(PBL_ROUND)
-	/* Round: clear the whole box too, over the warped copy of the strip. */
-	gx_fill_rect(ctx, &t, GRect(lo - 2, -5, hi - lo + 6, 11), bg);
-#else
-	gx_fill_rect(ctx, &t, GRect(lo - 2, -TRACK_CLEAR, hi - lo + 6, 2 * TRACK_CLEAR + 1), bg);
-#endif
-	/* One run per row (the bite only takes the right end), drawn as a line
-	 * so the rotated round version has no holes. */
+	/* Masks over dx -8..7 (bit dx + 8), dy -4..4 (row dy + 4); drawn with
+	 * gx_mask so the rotated round version has no holes. */
+	uint16_t clear[9], moon[9];
 	for (int dy = -4; dy <= 4; dy++) {
-		int a = 99, b = -99;
+		uint16_t m = 0;
 		for (int dx = -4; dx <= 4; dx++)
-			if (dx * dx + dy * dy <= 20 && (dx - 3) * (dx - 3) + (dy + 2) * (dy + 2) > 20) {
-				if (dx < a) a = dx;
-				if (dx > b) b = dx;
-			}
-		if (a <= b)
-			gx_line(ctx, &t, a, dy, b, dy, fg);
+			if (prv_moon_lit(dx, dy))
+				m |= (uint16_t)(1u << (dx + 8));
+		moon[dy + 4] = m;
+		clear[dy + 4] = 0;
 	}
+	/* The track stops 2 px from the moon's painted pixels in the track's
+	 * rows, so it reaches into the open bite as the eye expects. Rect: one
+	 * flat end over the track's 3 rows. Round: row by row with the moon
+	 * grown 2 px, as the thick sloped track would touch the tips. */
+	for (int dy = -TRACK_CLEAR; dy <= TRACK_CLEAR; dy++) {
+#if defined(PBL_ROUND)
+		int y0 = dy - 2, y1 = dy + 2;
+#else
+		int y0 = -TRACK_CLEAR, y1 = TRACK_CLEAR;
+#endif
+		int lo = 99, hi = -99;
+		for (int y = y0; y <= y1; y++)
+			for (int dx = -4; dx <= 4; dx++)
+				if (y >= -4 && y <= 4 && prv_moon_lit(dx, y)) {
+					if (dx < lo) lo = dx;
+					if (dx > hi) hi = dx;
+				}
+		for (int dx = lo - 2; lo <= hi && dx <= hi + 2; dx++)
+			if (dx >= -8 && dx <= 7)
+				clear[dy + 4] |= (uint16_t)(1u << (dx + 8));
+	}
+	gx_mask(ctx, &t, clear, 16, 9, -8, -4, bg);
+	gx_mask(ctx, &t, moon, 16, 9, -8, -4, fg);
 }
 
 /* Solar noon suns + midnight moons. */
