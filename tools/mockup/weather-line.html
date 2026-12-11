@@ -30,6 +30,7 @@ li{margin:2px 0}
    <br>2. precipitation coming: "Drizzle in 4h", "[storm] Tomorrow", "Rain in 2d"
    <br>3. no precipitation for 7 days but strong wind (≥ 6 Bft): "8 Bft tomorrow", "7 Bft in 3h" (wind colours: yellow, Melon above 7)
    <br>4. nothing: "Dry for 7d"</li>
+ <li>Top-line icons: drizzle = one drop, rain = three upright drops (pixel art, Picton Blue); snow, storm and wind keep their icons</li>
  <li>Sun rays off by default; only the "Dry week, calm" face shows them</li>
  <li>Chart: light red temp, dashed white feels-like, blue chance of precipitation with Cobalt fill; night hatched; hour labels (setting <b>Show hours</b>)</li>
 </ul>
@@ -114,17 +115,27 @@ const temps=[],feels=[];
 for(let i=-5;i<=20;i++){const t=i<0?11-i*0.42:i<9?11+0.15*Math.sin(i):11-(i-9)*0.42;temps.push(Math.max(7,t));feels.push(Math.max(5.3,t)-2.4+0.5*Math.sin(i*0.8));}
 const G18=GCAP[18];
 
+// pixel-art precip icons for the top line (the font's cloud icons are too alike at this size)
+const DROP=[".....#.....",".....#.....","....###....","....###....","...#####...","..#######..",".#########.","###########","###########","###########","###########",".#########.","..#######..","...#####..."];
+const DROP_S=["...#...","...#...","..###..","..###..",".#####.","#######","#######","#######",".#####.","..###.."];
+function dropsBits(){const w=23,h=14,g=Array.from({length:h},()=>Array(w).fill('.'));
+  [[0,4],[8,0],[16,4]].forEach(([ox,oy])=>DROP_S.forEach((r,j)=>[...r].forEach((c,i)=>{if(c=='#')g[oy+j][ox+i]='#';})));
+  return g.map(r=>r.join(''));}
+const DROPS=dropsBits();
 function weatherLine(ctx,top,S){
   const cap=GCAP[24],w=700,gi=6;
   const segs=[];
   if(S.windTop){segs.push(['wind'],['g',5]);}
+  else if(S.icon==0xF62F){segs.push(['bm',DROP,S.iconCol],['g',5]);}
+  else if(S.icon==0xF4B7){segs.push(['bm',DROPS,S.iconCol],['g',5]);}
   else if(S.icon){segs.push(['ico',S.icon,S.iconCol],['g',3]);}
   segs.push(['t',S.text]);
-  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?13:s[0]=='g'?s[1]:s[0]=='wind'?18:22;
+  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?13:s[0]=='g'?s[1]:s[0]=='wind'?18:s[0]=='bm'?s[1][0].length:22;
   let total=segs.reduce((a,s)=>a+wid(s),0),x=Math.round((W-total)/2);
   for(const s of segs){const sw=wid(s);
     if(s[0]=='t')txt(ctx,s[1],{weight:w,cap,x,top});
     else if(s[0]=='sep')rect(ctx,x+6,top-1,1,cap+2,P_.dg);
+    else if(s[0]=='bm'){bits(ctx,s[1],x,top+cap-s[1].length+1,s[2]);}
     else if(s[0]=='wind'){for(let j=0;j<15;j++)for(let i=0;i<18;i++)if(WIND[Math.floor(j/1.5)]&(1<<Math.floor(i/1.5)))px(ctx,x+i,top+j,S.iconCol);}
     else if(s[0]=='ico')icon(ctx,s[1],{size:22,x:x+11,cy:top+cap/2,color:s[2]});
     x+=sw;}
