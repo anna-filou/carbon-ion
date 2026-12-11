@@ -23,9 +23,10 @@ li{margin:2px 0}
  <li>Temperature chart: no fill. <b>Light red</b> (Sunset Orange #FF5555) = temperature, <b>dashed white</b> = feels-like, <b>blue</b> line = chance of precipitation (0–100 % over the chart height). Rain bars above stay = amount</li>
  <li>Past part of the timeline narrowed to the label column (now line at x = 22 instead of 40); now line white</li>
  <li>Night (sunset → sunrise) cross-hatched in dark grey: in the chart and in the upper strips (clouds, rain, events)</li>
- <li>Chance of precipitation: Picton Blue line with a <b>50 % Cobalt</b> (#0055AA) checker fill underneath (Pebble has no alpha, so dithering stands in for transparency)</li>
+ <li>Chance of precipitation: Picton Blue line with a solid <b>Cobalt</b> (#0055AA) fill underneath</li>
  <li>Hour labels every 3 h under the chart (Gothic 14 Bold, light grey) (new setting <b>Show hours</b>; off = ticks only, chart gets the 11 px back)</li>
- <li>Bottom: date left, steps centre, sleep right (Gothic 18 Bold)</li>
+ <li>Complications above and below the clock: <b>Gothic 24 Bold</b> (was 18 Bold), weather icon 22 px, bigger footprints and moon. Fits without shrinking any strip</li>
+ <li>Bottom: date left, steps centre, sleep right</li>
 </ul>
 <script>
 const W=200,H=228;
@@ -109,26 +110,26 @@ for(let i=-5;i<=20;i++){const t=i<0?11-i*0.42:i<9?11+0.15*Math.sin(i):11-(i-9)*0
 const G18=GCAP[18];
 
 function weatherLine(ctx,top,S){
-  const cap=G18,w=700,gi=6;
+  const cap=GCAP[24],w=700,gi=6;
   const segs=[];
   if(S.icon){segs.push(['ico',S.icon,S.iconCol],['g',3]);}
   segs.push(['t',S.text]);
-  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?13:s[0]=='g'?s[1]:s[0]=='wind'?12:18;
+  const wid=s=>s[0]=='t'?tw(s[1],w,cap):s[0]=='sep'?13:s[0]=='g'?s[1]:s[0]=='wind'?12:22;
   let total=segs.reduce((a,s)=>a+wid(s),0),x=Math.round((W-total)/2);
   for(const s of segs){const sw=wid(s);
     if(s[0]=='t')txt(ctx,s[1],{weight:w,cap,x,top});
     else if(s[0]=='sep')rect(ctx,x+6,top-1,1,cap+2,P_.dg);
     else if(s[0]=='wind')mask(ctx,WIND,12,x,top+1,'#fff');
-    else if(s[0]=='ico')icon(ctx,s[1],{size:18,x:x+9,cy:top+cap/2,color:s[2]});
+    else if(s[0]=='ico')icon(ctx,s[1],{size:22,x:x+11,cy:top+cap/2,color:s[2]});
     x+=sw;}
   return total;
 }
 function bottomLine(ctx,top){
-  const cap=G18,w=700;
-  txt(ctx,'Wed 9',{weight:w,cap,x:4,top});
-  const feet=feetBits(false),fw=feet[0].length,nw=tw('450',w,cap),sw=fw+3+nw;let x=Math.round((W-sw)/2);
+  const cap=GCAP[24],w=700;
+  txt(ctx,'Wed 9',{weight:w,cap,x:3,top});
+  const feet=feetBits(true),fw=feet[0].length,nw=tw('450',w,cap),sw=fw+3+nw;let x=Math.round((W-sw)/2);
   bits(ctx,feet,x,top+cap-feet.length,'#00ff55');txt(ctx,'450',{weight:w,cap,x:x+fw+3,top});
-  const moon=moonBits(11),tw2=tw('9h 33',w,cap);x=W-4-tw2;
+  const moon=moonBits(14),tw2=tw('9h 33',w,cap);x=W-3-tw2;
   txt(ctx,'9h 33',{weight:w,cap,x,top});bits(ctx,moon,x-4-moon[0].length,top+cap-moon.length,'#aa55ff');
 }
 
@@ -168,15 +169,15 @@ function face(ctx,S){
   // time block
   const tb=eY+P.evH;
   const lw=weatherLine(ctx,tb+3,S);console.log(S.text,lw);
-  const dTop=tb+19;
+  const dTop=tb+23;
   clock(ctx,'13:14',dTop);
-  bottomLine(ctx,dTop+42+10);
+  bottomLine(ctx,dTop+42+7);
   // temp chart
   const T0=172,HR=11,TH=56-HR,lo=Math.min(...feels)-0.5,hi=Math.max(...temps)+0.3;
   const ty=t=>T0+3+(1-(t-lo)/(hi-lo))*(TH-8);
   // precip chance area: Cobalt fill under the line (drawn first, hatch and lines on top)
   {const pr=x=>{const h=x/W*24-PAST,i=Math.floor(h),f=h-i;return S.prob(i)*(1-f)+S.prob(i+1)*f;};
-   for(let x=0;x<W;x++){const y=Math.round(T0+TH-2-pr(x)/100*(TH-4));for(let yy=y;yy<T0+TH;yy++)if((x+yy)&1)px(ctx,x,yy,P_.cobalt);}}
+   for(let x=0;x<W;x++){const y=Math.round(T0+TH-2-pr(x)/100*(TH-4));rect(ctx,x,y,1,T0+TH-y,P_.cobalt);}}
   // night: diagonal hatch between sunset and sunrise (plot area only)
   {const n1=hx(7),n2=hx(17.3);
    for(let y=T0;y<T0+TH;y++)for(let x=Math.max(n1,0);x<Math.min(n2,W);x++)if((x+y)%5==0)px(ctx,x,y,P_.dg);
