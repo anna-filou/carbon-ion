@@ -1,11 +1,10 @@
-[![GitHub Release](https://img.shields.io/github/v/release/nilsreichhard/carbon-ion?style=flat&label=latest)](https://github.com/nilsreichhard/carbon-ion/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL_3.0-blue.svg)](LICENSE)
 
-# Carbon Ion — Pebble Weather Watchface
+# Carbon Weather — Pebble Weather Watchface
 
-**Carbon Ion** is a high-precision, weather-focused watchface engineered **exclusively for Pebble Time 2 / Emery** (`emery`, 200×228 color display). Other platforms are not build targets. Live meteorological and astronomical telemetry is powered by the free [Open-Meteo](https://open-meteo.com) API with zero API keys required.
+**Carbon Weather** is a weather-first watchface for **Pebble Time 2** (`emery`) and **Pebble Round 2** (`gabbro`): a line above the clock with what's coming (rain, snow, storms, wind in Beaufort, big temperature changes, your next event), steps and sleep, and a meteogram with temperature, feels-like, chance of precipitation and night shading. Weather comes from the free [Open-Meteo](https://open-meteo.com) API by default, with no API key needed.
 
-Developed by **Nils Reich** ([@nilsreichhard](https://github.com/nilsreichhard)), based on the original open-source [Carbon watchface](https://github.com/cr0ybot/carbon) by **Cory Hughart** ([@cr0ybot](https://github.com/cr0ybot)).
+A fork by **anna-filou** of [Carbon Ion](https://github.com/nilsreichhard/carbon-ion) by **Nils Reich** ([@nilsreichhard](https://github.com/nilsreichhard)), itself based on the original [Carbon watchface](https://github.com/cr0ybot/carbon) by **Cory Hughart** ([@cr0ybot](https://github.com/cr0ybot)). It has its own app ID, so it installs next to Carbon Ion. See `CHANGELOG-4.1.0.md` for what changed.
 
 ## Features
 

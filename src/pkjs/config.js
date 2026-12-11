@@ -16,11 +16,11 @@
 module.exports = [
 	{
 		"type": "heading",
-		"defaultValue": "Carbon Ion"
+		"defaultValue": "Carbon Weather"
 	},
 	{
 		"type": "text",
-		"defaultValue": "By Nils Reich"
+		"defaultValue": "By anna-filou. Based on Carbon Ion by Nils Reich."
 	},
 	{
 		"type": "section",
@@ -1207,7 +1207,7 @@ module.exports = [
 				"type": "toggle",
 				"messageKey": "SETTING_PHONE_ALARM",
 				"label": "Show next phone alarm (Android companion app)",
-				"description": "Shows your phone's next alarm after the date, e.g. \u23f0 Mon 05:55. Needs the Carbon Ion Android companion app; iPhones cannot share their alarms.",
+				"description": "Shows your phone's next alarm after the date, e.g. \u23f0 Mon 05:55. Needs the Carbon Weather Android companion app; iPhones cannot share their alarms.",
 				"defaultValue": true
 			},
 			{

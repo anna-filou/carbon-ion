@@ -34,7 +34,7 @@ import java.util.UUID
  * Message: PHONE_ALARM_TIME (10095) = alarm time, UTC epoch seconds; 0 = no alarm.
  */
 object PhoneAlarmSync {
-    val WATCH_UUID: UUID = UUID.fromString("b3e351bb-53f8-4af7-8b98-9b44da3bad50")
+    val WATCH_UUID: UUID = UUID.fromString("594fbeee-a451-45a9-b859-6591b698cd3d")
     const val KEY_PHONE_ALARM_TIME = 10095
     /** The watch's weather request: the face is open, a good moment to resend. */
     const val KEY_WEATHER_REQUEST = 10000

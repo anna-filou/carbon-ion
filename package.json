@@ -1,9 +1,9 @@
 {
-  "name": "carbon-ion",
-  "description": "High-precision weather graph watchface for Pebble Time 2 (Emery), based on Carbon by Cory Hughart.",
+  "name": "carbon-weather",
+  "description": "Weather-first watchface for Pebble Time 2 and Pebble Round 2. Fork of Carbon Ion by Nils Reich, based on Carbon by Cory Hughart.",
   "author": {
-    "name": "Nils Reich",
-    "url": "https://github.com/nilsreichhard/carbon-ion"
+    "name": "anna-filou",
+    "url": "https://github.com/anna-filou/carbon-ion"
   },
   "version": "4.0.0",
   "keywords": [
@@ -11,8 +11,8 @@
   ],
   "private": true,
   "pebble": {
-    "displayName": "Carbon Ion",
-    "uuid": "b3e351bb-53f8-4af7-8b98-9b44da3bad50",
+    "displayName": "Carbon Weather",
+    "uuid": "594fbeee-a451-45a9-b859-6591b698cd3d",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [

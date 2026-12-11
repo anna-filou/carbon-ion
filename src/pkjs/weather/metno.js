@@ -10,7 +10,7 @@
 var P = require('./provider');
 
 var BASE = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
-var USER_AGENT = 'CarbonIon-Pebble/' + require('../constants').APP_VERSION + ' github.com/nilsreichhard/carbon-ion'; /* 3.0.3: from the app version */
+var USER_AGENT = 'CarbonWeather-Pebble/' + require('../constants').APP_VERSION + ' github.com/anna-filou/carbon-ion'; /* 3.0.3: from the app version */
 
 function r4(v) { return Math.round(Number(v) * 10000) / 10000; }
 function buildUrl(lat, lon) { return BASE + '?lat=' + r4(lat) + '&lon=' + r4(lon); }

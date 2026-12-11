@@ -10,7 +10,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.nilsreichhard.carbonion.widget"
+        applicationId = "io.github.annafilou.carbonweather" /* fork: own ID, installs next to Carbon Ion */
         minSdk = 26
         targetSdk = 36
         versionCode = 13

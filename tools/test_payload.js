@@ -306,7 +306,7 @@ check('3.0.3: 12h blank lead cell, steps capped at 99K in one font size (no 14/0
 			(setH.match(/#define KEY_SETTING_(\w+) MESSAGE_KEY_SETTING_\1\b/g) || []).every(function (l) { return ('SETTING_' + /KEY_SETTING_(\w+)/.exec(l)[1]) in pkg.pebble.messageKeys; })],
 		[false, true]);
 })();
-check('3.0.3: MET User-Agent carries the app version', require('../src/pkjs/weather/metno.js').userAgent, 'CarbonIon-Pebble/' + pkg.version + ' github.com/nilsreichhard/carbon-ion');
+check('3.0.3: MET User-Agent carries the app version', require('../src/pkjs/weather/metno.js').userAgent, 'CarbonWeather-Pebble/' + pkg.version + ' github.com/anna-filou/carbon-ion');
 (function () { /* 3.0.3: host C test of settings_init() migration, plain and short enums (ARM layout) */
 	var fs = require('fs'), cp = require('child_process'), os = require('os'), path = require('path');
 	var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'carbon_set_')), mkH = path.join(dir, 'message_keys.h'), o = '';

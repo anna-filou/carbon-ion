@@ -1,6 +1,6 @@
 {
-  "displayName": "Carbon Ion",
-  "uuid": "b3e351bb-53f8-4af7-8b98-9b44da3bad50",
+  "displayName": "Carbon Weather",
+  "uuid": "594fbeee-a451-45a9-b859-6591b698cd3d",
   "sdkVersion": "3",
   "enableMultiJS": true,
   "targetPlatforms": [
@@ -158,11 +158,11 @@
       }
     ]
   },
-  "name": "carbon-ion",
-  "shortName": "Carbon Ion",
-  "longName": "Carbon Ion",
+  "name": "carbon-weather",
+  "shortName": "Carbon Weather",
+  "longName": "Carbon Weather",
   "versionLabel": "4.0.0",
-  "companyName": "Nils Reich",
+  "companyName": "anna-filou",
   "appKeys": {
     "WEATHER_REQUEST": 10000,
     "WEATHER_TEMP": 10001,

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Carbon Ion</string>
-    <string name="widget_name">Carbon Ion weather</string>
-    <string name="widget_description">Clock, date and next alarm over the Carbon Ion weather timeline: clouds, rain, events and temperature</string>
-    <string name="settings_title">Carbon Ion settings</string>
+    <string name="app_name">Carbon Weather</string>
+    <string name="widget_name">Carbon Weather</string>
+    <string name="widget_description">Clock, date and next alarm over the Carbon Weather timeline: clouds, rain, events and temperature</string>
+    <string name="settings_title">Carbon Weather settings</string>
     <string name="widget_section">Widget</string>
     <string name="bg_label">Background</string>
     <string name="bg_transparent">Transparent (default)</string>
