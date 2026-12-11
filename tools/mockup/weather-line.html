@@ -17,6 +17,8 @@ li{margin:2px 0}
 <div id="grid" style="display:grid;grid-template-columns:repeat(2,600px);gap:28px 40px"></div>
 <div class="small" id="ones" style="gap:12px"></div>
 <ul>
+ <li><b>Rain bars: length = amount (mm/h), colour = chance</b>. Three steps: under 30 %, 30–60 %, over 60 %. Rain: Duke Blue → Cobalt → Picton Blue. Snow: dark grey → light grey → white. Sleet/mix: Midnight Green → Tiffany → Electric Blue</li>
+ <li><b>Snow</b>: white snowflake on the event row over the snow hours, and above the clock ("Snow in 5h")</li>
  <li><b>Wind</b> on the event row: yellow range + icon + Beaufort number; <b>&gt; 7 Bft</b> light red (#FF5555)</li>
  <li><b>Clouds</b> drawn as on the watch (Total mode): 3-lobe puffs per hour sized by cover, yellow <b>sun rays</b> hanging from the strip top (length = sunshine). Rain bars now start 3 px higher, right under the puffs</li>
  <li><b>Calendar events</b> on the daylight track, colour per calendar: duration = 3 px block, start-only = 3 px bar; on, above or below the track</li>
@@ -120,6 +122,9 @@ function weatherLine(ctx,top,S){
     x+=sw;}
   return total;
 }
+// bar colour = chance of precipitation (3 steps), hue = kind; length = amount
+const RAMP={rain:['#0000aa','#0055aa','#55aaff'],snow:['#555555','#aaaaaa','#ffffff'],mix:['#005555','#00aaaa','#55ffff']};
+function barCol(kind,p){return RAMP[kind][p<30?0:p<60?1:2];}
 function fmtSteps(n){if(n<1000)return String(n);const k=n/1000;return (k<10?Math.floor(k*10)/10:Math.floor(k))+'k';}
 function bottomLine(ctx,top,S){
   const cap=GCAP[24],w=700;
@@ -160,7 +165,7 @@ function face(ctx,S){
   // rain bars: start 3 px higher, right under the puffs (rain chart +3 px)
   const rY=P.dayH+P.cloudH-3;
   for(let h=-3;h<22;h++){const r=S.rain(h);if(!r)continue;const x1=hx(h),x2=hx(h+1);
-    rect(ctx,x1,rY,x2-x1-1,Math.max(1,Math.round(r*(P.rainH+3))),r>0.65?P_.picton:P_.cobalt);}
+    rect(ctx,x1,rY,x2-x1-1,Math.max(1,Math.round(r*(P.rainH+3))),barCol(S.kind?S.kind(h):'rain',S.prob(h)));}
   rect(ctx,NOW-2,0,5,1,'#fff');rect(ctx,NOW,0,1,ly+7,'#fff');
   // event row
   const eY=rY+3+P.rainH,ecy=eY+Math.floor(P.evH/2);
@@ -172,6 +177,9 @@ function face(ctx,S){
     const n=String(S.bft),nw=tw(n,700,GCAP[18]),gw=12+3+nw,gx=Math.round((x1+x2)/2-gw/2);
     rect(ctx,gx-3,ecy-7,gw+6,15,'#000');mask(ctx,WIND,12,gx,ecy-5,c);
     txt(ctx,n,{weight:700,cap:GCAP[18],x:gx+15,top:ecy-6,color:c});}
+  if(S.snowSpan){const [a,b]=S.snowSpan,x1=hx(a),x2=hx(b),c='#fff';
+    rect(ctx,x1,ecy,x2-x1,1,c);rect(ctx,x1,ecy-3,1,7,c);rect(ctx,x2,ecy-3,1,7,c);
+    const gx=Math.round((x1+x2)/2);rect(ctx,gx-9,ecy-8,19,17,'#000');icon(ctx,0xF590,{size:16,x:gx,cy:ecy,color:c});}
   if(S.bolt!=null){mask(ctx,BOLT,9,hx(S.bolt)-4,ecy-6,'#ffff00');}
   // time block
   const tb=eY+P.evH;
@@ -205,11 +213,14 @@ function face(ctx,S){
     if(!lbl||x<=24||x>=W-6)rect(ctx,x,T0+TH+1,1,2,P_.lg);
     if(lbl&&x>24&&x<W-6)txt(ctx,String(k%24),{weight:700,cap:GCAP[14],x:x+1,top:T0+TH+2,align:'center',color:P_.lg});}
   const z=(TH+2)/3,lab=(s,cap,i)=>txt(ctx,s,{weight:700,cap,x:20,top:Math.round(T0+z*i+(z-cap)/2),align:'right'});
-  lab('13',GCAP[18],0);lab('11',GCAP[24],1);lab('7',GCAP[18],2);
+  const sh=S.tshift||0;lab(String(13+sh),GCAP[18],0);lab(String(11+sh),GCAP[24],1);lab(String(7+sh),GCAP[18],2);
 }
 const SC=[
+ {title:'Snow tonight, then sleet (snowflake on the event row)',icon:0xF590,iconCol:'#fff',text:'Snow in 5h',steps:2300,sleep:'8h40',tshift:-12,
+  cover:h=>h<3?60:95,kind:h=>h>=14?'mix':'snow',rain:h=>h>=5&&h<19?[.15,.25,.4,.55,.7,.75,.6,.5,.4,.3,.35,.3,.2,.15][h-5]:0,
+  snowSpan:[5,14],prob:h=>h<4?10:h<5?20:h<19?[25,40,55,70,85,90,90,85,75,60,50,45,35,28][h-5]:15},
  {title:'Drizzle later, windy afternoon (5 Bft: yellow)',bft:5,icon:0xF62F,iconCol:'#55aaff',text:'Drizzle in 4h',steps:450,sleep:'9h33',sun:0.8,
-  cover:h=>h<1?30:h<3?60:90,rain:h=>h>=4&&h<10?[.15,.3,.35,.3,.2,.1][h-4]:0,windSpan:[1,9],prob:h=>h<2?10:h<4?10+(h-2)*25:h<10?[65,75,80,70,55,40][h-4]:Math.max(10,40-(h-9)*8)},
+  cover:h=>h<1?30:h<3?60:90,rain:h=>h>=4&&h<10?[.15,.3,.35,.3,.2,.1][h-4]:0,windSpan:[1,9],prob:h=>h<2?10:h<4?10+(h-2)*25:h<10?[25,45,70,80,55,35][h-4]:Math.max(10,40-(h-9)*8)},
  {title:'Dry, sunny and calm',icon:null,text:'Dry for 3d',steps:4520,sleep:'7h05',cover:h=>h>13&&h<17?45:5,rain:()=>0,prob:h=>h>12&&h<17?8:2},
  {title:'Gale (8 Bft: light red), storm tomorrow',bft:8,icon:0xF611,iconCol:'#ffff00',text:'Tomorrow',steps:12480,sleep:'6h50',sun:0.9,
   cover:h=>h<5?25:h<9?50:85,rain:h=>h>=17?.5+.2*(h-17):0,windSpan:[-3,11],bolt:18,prob:h=>h<13?5:Math.min(85,5+(h-13)*16)},
