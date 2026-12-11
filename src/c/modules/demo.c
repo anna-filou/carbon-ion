@@ -10,6 +10,7 @@
  * @link      https://github.com/nilsreichhard/carbon-ion
  */
 
+#define DEMO_REAL_TIME /* demo_time() itself is defined here */
 #include "demo.h"
 #include <stddef.h>
 #include <string.h>
@@ -265,7 +266,7 @@ void demo_data_load(WeatherData *weather, Settings *settings) {
 	weather->city_name[WEATHER_CITY_MAX_LEN - 1] = '\0';
 	weather->is_valid = true;
 	weather->valid_hours = s->valid_hours;
-	weather->fetch_time = time(NULL) - (time_t)(s->fetch_offset_hours * 3600);
+	weather->fetch_time = demo_time(NULL) - (time_t)(s->fetch_offset_hours * 3600);
 
 	// Chicago uses Fahrenheit
 	if (settings) {
@@ -304,6 +305,18 @@ void demo_get_tm(struct tm *out) {
 	out->tm_wday = s_wday[i];
 	out->tm_yday = s_yday[i];
 	out->tm_isdst = s_isdst[i];
+}
+
+time_t demo_time(time_t *out) {
+	static time_t s_t;
+	if (!s_t) {
+		struct tm tmv;
+		demo_get_tm(&tmv);
+		s_t = mktime(&tmv);
+	}
+	if (out)
+		*out = s_t;
+	return s_t;
 }
 
 #endif // defined(DEMO_SCENARIO)

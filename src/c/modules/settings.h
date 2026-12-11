@@ -270,3 +270,13 @@ void settings_apply_from_message(DictionaryIterator *iter);
 
 /* Integer tuple only (INT/UINT, length 1/2/4); anything else reads as 0. */
 int settings_tuple_int(const Tuple *t);
+
+/* Demo builds (4.1.0): every time(NULL) reads the frozen scenario clock, so
+ * the daylight bar, night hatch, hour labels and outlook all agree with the
+ * time shown (they used the real clock before). */
+#if defined(DEMO_SCENARIO)
+time_t demo_time(time_t *out);
+#if !defined(DEMO_REAL_TIME)
+#define time(p) demo_time(p)
+#endif
+#endif
