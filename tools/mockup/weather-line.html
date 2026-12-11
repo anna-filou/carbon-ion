@@ -30,8 +30,8 @@ li{margin:2px 0}
    <br>2. precipitation coming: "Drizzle in 4h", "[storm] Tomorrow", "Rain in 2d"
    <br>3. no precipitation for 7 days but strong wind (≥ 6 Bft): "8 Bft tomorrow", "7 Bft in 3h" (wind colours: yellow, Melon above 7)
    <br>4. nothing: "Dry for 7d"</li>
- <li>Top-line icons: drizzle = one drop, rain = three upright drops (pixel art, Picton Blue); snow = solid snowflake, storm = solid cloud with a bolt, all pixel art at the same size</li>
- <li>Calendar: if an event starts in the next 12 h, the top line adds a separator, a calendar icon in that calendar's colour and "3h"</li>
+ <li>Top-line icons: drizzle = one drop, rain = three upright drops (pixel art, Picton Blue); snow = solid snowflake, storm = the bolt alone, all pixel art at the same size</li>
+ <li>Calendar: if an event starts in the next 12 h, the top line adds a separator, a minimal calendar icon in that calendar's colour and "3h"</li>
  <li>Icons: all about 15–16 px tall and centred on the text's cap height (top and bottom lines)</li>
  <li>Sun rays off by default; only the "Dry week, calm" face shows them</li>
  <li>Chart: light red temp, dashed white feels-like, blue chance of precipitation with Cobalt fill; night hatched; hour labels (setting <b>Show hours</b>)</li>
@@ -137,11 +137,12 @@ function makeShapes(){
     if(ux==0||uy==0){set(ex+px_,ey+py_);set(ex-px_,ey-py_);set(ex+px_*2-ux,ey+py_*2-uy);set(ex-px_*2-ux,ey-py_*2-uy);}
     else{set(ex+ux,ey);set(ex,ey+uy);}}
   SNOW=g.map(r=>r.join(''));
-  STORM=["......####.......","....########.....","...##########....",".##############..","################.","#################","#################",".###############.",".................",".......###.......","......###........",".....######......",".......###.......","......###........",".....##..........",".....#..........."];
+  // storm = the bolt alone (event-row bolt mask scaled 9x13 -> 12x16)
+  STORM=Array.from({length:16},(_,j)=>{let r='';for(let i=0;i<12;i++)r+=(BOLT[Math.floor(j*13/16)]&(1<<Math.floor(i*9/12)))?'#':'.';return r;});
 }
 
 
-const CAL=["...##.....##...","...##.....##...","###############","###############","###############","#.............#","#.##..##..##..#","#.##..##..##..#","#.............#","#.##..##..##..#","#.##..##..##..#","#.............#","#.##..##......#","#.##..##......#","#.............#","###############"];
+const CAL=["...#.....#...","...#.....#...","#############","#############","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#############"];
 function weatherLine(ctx,top,S){
   const cap=GCAP[24],w=700,gi=6;
   const segs=[];
