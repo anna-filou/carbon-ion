@@ -20,7 +20,7 @@ module.exports = [
 	},
 	{
 		"type": "text",
-		"defaultValue": "By anna-filou. Based on Carbon Ion by Nils Reich."
+		"defaultValue": "By PET Projects. Based on Carbon Ion by Nils Reich."
 	},
 	{
 		"type": "section",
@@ -1075,7 +1075,7 @@ module.exports = [
 				"type": "select",
 				"messageKey": "SETTING_LIGHT_THEME",
 				"label": "Theme",
-				"defaultValue": 1,
+				"defaultValue": 2,
 				"options": [
 					{
 						"label": "Dark",
@@ -1103,7 +1103,7 @@ module.exports = [
 				"type": "toggle",
 				"messageKey": "SETTING_SHOW_BT_ALERT",
 				"label": "Disconnect alert",
-				"defaultValue": true
+				"defaultValue": false
 			},
 			{
 				"type": "toggle",
@@ -1112,20 +1112,11 @@ module.exports = [
 				"defaultValue": true
 			},
 			{
-				"type": "select",
+				"type": "toggle",
 				"messageKey": "SETTING_STEP_DISPLAY",
-				"label": "Steps",
-				"defaultValue": 1,
-				"options": [
-					{
-						"label": "Off",
-						"value": 0
-					},
-					{
-						"label": "On",
-						"value": 1
-					}
-				]
+				"label": "Show steps",
+				"description": "Today's steps next to the clock.",
+				"defaultValue": true
 			},
 			{
 				"type": "toggle",

@@ -406,9 +406,9 @@ function buildSettingsDict(rawSettings) {
 		dict['SETTING_TIMELINE_BATTERY'] = normalizeBattery(timelineBattery);
 	}
 
-	/* 4.1.0: 0 Dark, 1 Light, 2 Auto (light from sunrise to sunset). */
+	/* 0 Dark, 1 Light, 2 Auto (light from sunrise to sunset, default). */
 	var theme = extractInt(rawSettings['SETTING_LIGHT_THEME']);
-	dict['SETTING_LIGHT_THEME'] = theme === 0 || theme === 2 ? theme : 1;
+	dict['SETTING_LIGHT_THEME'] = theme === 0 || theme === 1 ? theme : 2;
 
 	var showBtAlert = extractBool(rawSettings['SETTING_SHOW_BT_ALERT']);
 	if (showBtAlert !== null) {
@@ -420,7 +420,11 @@ function buildSettingsDict(rawSettings) {
 		dict['SETTING_SHOW_SILENT_MODE'] = showSilentMode;
 	}
 
-	var stepDisplay = extractInt(rawSettings['SETTING_STEP_DISPLAY']);
+	/* A toggle now (true/false); older saves hold 0/1/2. */
+	var rawStep = rawSettings['SETTING_STEP_DISPLAY'];
+	var rawStepV = (rawStep !== null && typeof rawStep === 'object' && 'value' in rawStep) ? rawStep.value : rawStep;
+	var stepDisplay = (typeof rawStepV === 'boolean' || rawStepV === 'true' || rawStepV === 'false')
+		? (extractBool(rawStepV) ? 1 : 0) : extractInt(rawStep);
 	if (isNaN(stepDisplay)) {
 		/* Migrate old toggle + size (0 default / 1 large) */
 		var legacyShow = extractBool(rawSettings['SETTING_SHOW_STEP_COUNT']);

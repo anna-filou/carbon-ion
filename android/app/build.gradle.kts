@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.annafilou.carbonweather" /* fork: own ID, installs next to Carbon Ion */
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "4.0.0"
+        versionCode = 1
+        versionName = "1.0.0"
     }
 
     /*

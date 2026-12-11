@@ -161,8 +161,8 @@
   "name": "carbon-weather",
   "shortName": "Carbon Weather",
   "longName": "Carbon Weather",
-  "versionLabel": "4.0.0",
-  "companyName": "anna-filou",
+  "versionLabel": "1.0.0",
+  "companyName": "PET Projects",
   "appKeys": {
     "WEATHER_REQUEST": 10000,
     "WEATHER_TEMP": 10001,

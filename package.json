@@ -1,11 +1,8 @@
 {
   "name": "carbon-weather",
   "description": "Weather-first watchface for Pebble Time 2 and Pebble Round 2. Fork of Carbon Ion by Nils Reich, based on Carbon by Cory Hughart.",
-  "author": {
-    "name": "anna-filou",
-    "url": "https://github.com/anna-filou/carbon-ion"
-  },
-  "version": "4.0.0",
+  "author": "PET Projects",
+  "version": "1.0.0",
   "keywords": [
     "pebble-app"
   ],

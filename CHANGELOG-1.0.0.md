@@ -1,6 +1,11 @@
-## Carbon Ion 4.1.0 (draft, unreleased)
+## Carbon Weather 1.0.0
 
-Changes since 4.0.0. The version number is not bumped yet.
+First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by Nils Reich. It has its own app ID, so it installs next to Carbon Ion. Changes compared with Carbon Ion 4.0.0:
+
+**Defaults**
+- Theme: Auto (light from sunrise to sunset).
+- Disconnect alert: off.
+- Steps: a Show steps toggle (was an Off/On list).
 
 ## Watchface (Pebble Time 2)
 

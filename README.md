@@ -4,7 +4,7 @@
 
 **Carbon Weather** is a weather-first watchface for **Pebble Time 2** (`emery`) and **Pebble Round 2** (`gabbro`): a line above the clock with what's coming (rain, snow, storms, wind in Beaufort, big temperature changes, your next event), steps and sleep, and a meteogram with temperature, feels-like, chance of precipitation and night shading. Weather comes from the free [Open-Meteo](https://open-meteo.com) API by default, with no API key needed.
 
-A fork by **anna-filou** of [Carbon Ion](https://github.com/nilsreichhard/carbon-ion) by **Nils Reich** ([@nilsreichhard](https://github.com/nilsreichhard)), itself based on the original [Carbon watchface](https://github.com/cr0ybot/carbon) by **Cory Hughart** ([@cr0ybot](https://github.com/cr0ybot)). It has its own app ID, so it installs next to Carbon Ion. See `CHANGELOG-4.1.0.md` for what changed.
+A fork by **PET Projects** of [Carbon Ion](https://github.com/nilsreichhard/carbon-ion) by **Nils Reich** ([@nilsreichhard](https://github.com/nilsreichhard)), itself based on the original [Carbon watchface](https://github.com/cr0ybot/carbon) by **Cory Hughart** ([@cr0ybot](https://github.com/cr0ybot)). It has its own app ID, so it installs next to Carbon Ion. See `CHANGELOG-1.0.0.md` for what changed.
 
 ## Features
 
