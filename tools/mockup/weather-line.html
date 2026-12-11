@@ -31,7 +31,7 @@ li{margin:2px 0}
    <br>3. no precipitation for 7 days but strong wind (≥ 6 Bft): "8 Bft tomorrow", "7 Bft in 3h" (wind colours: yellow, Melon above 7)
    <br>4. nothing: "Dry for 7d"</li>
  <li>Top-line icons: drizzle = one drop, rain = three upright drops (pixel art, Picton Blue); snow = solid snowflake, storm = the bolt alone, all pixel art at the same size</li>
- <li>Calendar: if an event starts in the next 12 h, the top line adds a separator, a minimal calendar icon in that calendar's colour and "3h"</li>
+ <li>Calendar: if an event starts in the next 12 h, the top line adds a separator, a rounded calendar icon (thick frame, solid header) in that calendar's colour and "3h"</li>
  <li>Icons: all about 15–16 px tall and centred on the text's cap height (top and bottom lines)</li>
  <li>Sun rays off by default; only the "Dry week, calm" face shows them</li>
  <li>Chart: light red temp, dashed white feels-like, blue chance of precipitation with Cobalt fill; night hatched; hour labels (setting <b>Show hours</b>)</li>
@@ -142,7 +142,7 @@ function makeShapes(){
 }
 
 
-const CAL=["...#.....#...","...#.....#...","#############","#############","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#############"];
+const CAL=["...#......#...","...#......#...",".############.","##############","##############","##############","###........###","##..........##","##..........##","##..........##","##..........##","###........###","##############",".############."];
 function weatherLine(ctx,top,S){
   const cap=GCAP[24],w=700,gi=6;
   const segs=[];
@@ -238,8 +238,9 @@ function face(ctx,S){
    for(let x=0;x<W;x++){const y=Math.round(T0+TH-2-pr(x)/100*(TH-4));rect(ctx,x,y,1,T0+TH-y,P_.cobalt);}}
   // night: diagonal hatch between sunset and sunrise (plot area only)
   {const n1=hx(7),n2=hx(17.3);
-   for(let y=T0;y<T0+TH;y++)for(let x=Math.max(n1,0);x<Math.min(n2,W);x++)if((x+y)%5==0)px(ctx,x,y,P_.dg);
-   rect(ctx,n1,T0,1,TH,P_.dg);rect(ctx,n2,T0,1,TH,P_.dg);}
+   const h0=Math.round(T0+2); // top = the 100 % chance level, same as the now line
+   for(let y=h0;y<T0+TH;y++)for(let x=Math.max(n1,0);x<Math.min(n2,W);x++)if((x+y)%5==0)px(ctx,x,y,P_.dg);
+   rect(ctx,n1,h0,1,T0+TH-h0,P_.dg);rect(ctx,n2,h0,1,T0+TH-h0,P_.dg);}
   const at=(arr,x)=>{const f=x/W*25,i=Math.min(24,Math.floor(f));return arr[i]+(arr[i+1]-arr[i])*(f-i);};
   // lines only: blue = precip chance (0-100 % over chart height), red = temp, dashed red = feels-like
   const py=p=>Math.round(T0+TH-2-p/100*(TH-4));
