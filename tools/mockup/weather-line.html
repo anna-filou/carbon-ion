@@ -20,6 +20,7 @@ li{margin:2px 0}
  <li>Wind span on the event row (like fog): green range line + wind icon + <b>Beaufort number</b> (Gothic 18 Bold, same green)</li>
  <li>The number is the strongest wind inside that span; no span is drawn when it's calm</li>
  <li>Above the clock: only the next precipitation (icon + "in 4h", "Tomorrow", "in 2 d", or "Dry for 3 d")</li>
+ <li>Temperature chart: no fill. <b>Red</b> line = temperature, <b>dashed red</b> = feels-like, <b>blue</b> line = chance of precipitation (0–100 % over the chart height). Rain bars above stay = amount</li>
  <li>Bottom: date left, steps centre, sleep right (Gothic 18 Bold)</li>
 </ul>
 <script>
@@ -166,11 +167,14 @@ function face(ctx,S){
   const T0=172,TH=56,lo=Math.min(...feels)-0.5,hi=Math.max(...temps)+0.3;
   const ty=t=>T0+3+(1-(t-lo)/(hi-lo))*(TH-10);
   const at=(arr,x)=>{const f=x/W*25,i=Math.min(24,Math.floor(f));return arr[i]+(arr[i+1]-arr[i])*(f-i);};
-  let prev=null;
-  for(let x=0;x<W;x++){const y=Math.round(ty(at(temps,x)));
-    if(x>NOW){rect(ctx,x,y,1,T0+TH-y,P_.cadet);rect(ctx,x,y,1,2,P_.aqua);}
-    else{const a=prev??y;rect(ctx,x,Math.min(a,y),1,Math.abs(a-y)+2,'#fff');}
-    prev=y;const fy=Math.round(ty(at(feels,x)));if(x%5<3)px(ctx,x,fy,'#fff');}
+  // lines only: blue = precip chance (0-100 % over chart height), red = temp, dashed red = feels-like
+  const py=p=>Math.round(T0+TH-2-p/100*(TH-4));
+  const prob=x=>{const h=x/W*24-PAST,i=Math.floor(h),f=h-i;return S.prob(i)*(1-f)+S.prob(i+1)*f;};
+  const line=(fy,col,thick,dash)=>{let prev=null;for(let x=0;x<W;x++){const y=fy(x);
+    if(!dash||x%6<4){const a=prev??y;rect(ctx,x,Math.min(a,y),1,Math.abs(a-y)+thick,col);}prev=y;}};
+  line(x=>py(prob(x)),'#55aaff',2,false);
+  line(x=>Math.round(ty(at(feels,x))),'#ff0000',1,true);
+  line(x=>Math.round(ty(at(temps,x))),'#ff0000',2,false);
   rect(ctx,NOW,T0-2,1,TH+2,P_.red);
   for(let h=-4;h<=19;h++)rect(ctx,hx(h),H-3,1,3,'#fff');
   const z=(TH-2)/3,lab=(s,cap,i)=>txt(ctx,s,{weight:700,cap,x:35,top:Math.round(T0+z*i+(z-cap)/2),align:'right'});
@@ -178,12 +182,12 @@ function face(ctx,S){
 }
 const SC=[
  {title:'Drizzle later, windy afternoon',bft:5,icon:0xF62F,iconCol:'#55aaff',text:'Drizzle in 4h',
-  cloud:h=>h>1.5,rain:h=>h>=4&&h<10?[.15,.3,.35,.3,.2,.1][h-4]:0,windSpan:[1,9]},
- {title:'Dry and calm',icon:null,text:'Dry for 3 d',cloud:h=>h>13&&h<17,rain:()=>0},
+  cloud:h=>h>1.5,rain:h=>h>=4&&h<10?[.15,.3,.35,.3,.2,.1][h-4]:0,windSpan:[1,9],prob:h=>h<2?10:h<4?10+(h-2)*25:h<10?[65,75,80,70,55,40][h-4]:Math.max(10,40-(h-9)*8)},
+ {title:'Dry and calm',icon:null,text:'Dry for 3 d',cloud:h=>h>13&&h<17,rain:()=>0,prob:h=>h>12&&h<17?8:2},
  {title:'Gale now, storm tomorrow (dry today)',bft:8,icon:0xF611,iconCol:'#ffff00',text:'Tomorrow',
-  cloud:h=>h>9,rain:h=>h>=17?.5+.2*(h-17):0,windSpan:[-3,11],bolt:18},
+  cloud:h=>h>9,rain:h=>h>=17?.5+.2*(h-17):0,windSpan:[-3,11],bolt:18,prob:h=>h<13?5:Math.min(85,5+(h-13)*16)},
  {title:'Morning fog, breezy evening',bft:4,icon:0xF4B7,iconCol:'#55aaff',text:'Rain in 2 d',
-  cloud:h=>h<3||h>15,rain:()=>0,fogSpan:[-4,3],windSpan:[7,15]},
+  cloud:h=>h<3||h>15,rain:()=>0,fogSpan:[-4,3],windSpan:[7,15],prob:h=>h<4?20:h<15?10:15},
 ];
 Promise.all(['400 20px G','700 20px G'].map(f=>document.fonts.load(f))).then(()=>document.fonts.load('20px I','')).then(()=>{
   const grid=document.getElementById('grid'),ones=document.getElementById('ones');
