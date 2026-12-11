@@ -35,6 +35,10 @@ struct TempLayer {
 	int spy[MAX_GRAPH_HOURS + 1];
 	int apx[MAX_GRAPH_HOURS + 1];
 	int apy[MAX_GRAPH_HOURS + 1];
+	/* 4.1.0 (emery chart): chance of precipitation and the daylight window */
+	uint8_t prob[MAX_GRAPH_HOURS + 1];
+	int ppy[MAX_GRAPH_HOURS + 1];
+	int16_t rise_min, set_min; /* minutes after local midnight; -1 = unknown */
 };
 
 static char curr_buf[10], high_buf[8], low_buf[8];
@@ -182,6 +186,188 @@ static void prv_draw_labels(GContext *ctx, int lh, int graph_x, int graph_w, int
 }
 #endif
 
+
+#if defined(PBL_PLATFORM_EMERY)
+/* 4.1.0 meteogram (emery): no infill. Chance of precipitation as a line
+ * over a solid fill, night cross-hatch, temperature and dashed feels-like
+ * lines, hour labels every 3 h, a 1 px now line, the past one palette step
+ * dimmer, and Gothic 18 labels (current bold) in the narrowed past. */
+#define TC_HOUR_H 11  /* hour label strip under the plot */
+#define TC_TOP 2      /* 100 % chance level and top of the night hatch */
+#define TC_LBL_W 21   /* right edge of the temperature labels */
+
+/* y at column x, linear between the hourly points (fixed point /64). */
+static int prv_col_y(const int *ys, int x, int graph_x, int graph_w, int total_hours) {
+	int f = (x - graph_x) * total_hours * 64 / graph_w;
+	int i = f >> 6, fr = f & 63;
+	if (i >= total_hours)
+		return ys[total_hours];
+	return ys[i] + ((ys[i + 1] - ys[i]) * fr + (ys[i + 1] > ys[i] ? 32 : -32)) / 64;
+}
+
+static void prv_vrun(GContext *ctx, int x, int a, int b, int thick, GColor c) {
+	int y0 = a < b ? a : b, h = (a < b ? b - a : a - b) + thick;
+	graphics_context_set_fill_color(ctx, c);
+	graphics_fill_rect(ctx, GRect(x, y0, 1, h), 0, GCornerNone);
+}
+
+static bool prv_is_night(const TempLayer *tl, int m) {
+	if (tl->rise_min < 0 || tl->set_min < 0)
+		return false;
+	m %= 1440;
+	if (m < 0)
+		m += 1440;
+	if (tl->rise_min == tl->set_min)
+		return true; /* polar night */
+	return !(m >= tl->rise_min && m < tl->set_min);
+}
+
+/* One palette step towards black (dark theme) or white (light) per channel,
+ * for x in [x0, x1) of rows [y0, y1) in screen coordinates. */
+static void prv_dim_rect(GContext *ctx, int x0, int x1, int y0, int y1, bool lighten) {
+	GBitmap *fb = graphics_capture_frame_buffer(ctx);
+	if (!fb)
+		return;
+	for (int y = y0; y < y1; y++) {
+		GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
+		int a = x0 > row.min_x ? x0 : row.min_x;
+		int b = x1 - 1 < row.max_x ? x1 - 1 : row.max_x;
+		for (int x = a; x <= b; x++) {
+			uint8_t p = row.data[x], out = p & 0xC0;
+			for (int sh = 0; sh <= 4; sh += 2) {
+				int c = (p >> sh) & 3;
+				c = lighten ? (c < 3 ? c + 1 : 3) : (c > 0 ? c - 1 : 0);
+				out |= (uint8_t)(c << sh);
+			}
+			row.data[x] = out;
+		}
+	}
+	graphics_release_frame_buffer(ctx, fb);
+}
+
+static void prv_draw_chart_emery(Layer *layer, GContext *ctx, TempLayer *tl, int total_hours,
+                                 int16_t t_min, int t_range, bool show_apt, bool is_light) {
+	GRect bounds = layer_get_bounds(layer);
+	GPoint org = layer_get_frame(layer).origin;
+	int lh = bounds.size.h;
+	bool hours_on = !settings_get()->hours_off;
+	int th = lh - (hours_on ? TC_HOUR_H : 2);
+	int graph_x = GRAPH_OFFSET_X, graph_w = bounds.size.w - graph_x;
+	int x_now = graph_now_x(graph_x, graph_w);
+	int last = (int)tl->hours_remaining - 1;
+	if (last > total_hours)
+		last = total_hours;
+	int x_last = last > 0 ? graph_x + last * graph_w / total_hours : graph_x - 1;
+
+	GColor fg = is_light ? GColorBlack : GColorWhite;
+	GColor c_temp = is_light ? GColorRed : GColorSunsetOrange;
+	GColor c_pline = is_light ? GColorCobaltBlue : GColorPictonBlue;
+	GColor c_pfill = is_light ? GColorCeleste : GColorCobaltBlue;
+	GColor c_hatch = is_light ? GColorLightGray : GColorDarkGray;
+	GColor c_hour = is_light ? GColorDarkGray : GColorLightGray;
+
+	int t_max = t_min + t_range;
+	for (int i = 0; i <= total_hours; i++) {
+		tl->spy[i] = 3 + (t_max - tl->pts[i]) * (th - 8) / t_range;
+		tl->apy[i] = 3 + (t_max - tl->apt[i]) * (th - 8) / t_range;
+		int p = (i < (int)tl->hours_remaining) ? tl->prob[i] : 0;
+		if (p > 100)
+			p = 100;
+		tl->ppy[i] = th - 2 - p * (th - 4) / 100;
+	}
+
+	time_t now_t = time(NULL);
+	struct tm *lt = localtime(&now_t);
+	int now_min = lt ? lt->tm_hour * 60 + lt->tm_min : tl->current_hour * 60;
+	long span_min = (long)total_hours * 60;
+
+	/* Chance fill, then the night hatch over it. */
+	for (int x = graph_x; x <= x_last && x < bounds.size.w; x++) {
+		int y = prv_col_y(tl->ppy, x, graph_x, graph_w, total_hours);
+		if (y < th)
+			prv_vrun(ctx, x, y, th - 1, 1, c_pfill);
+	}
+	graphics_context_set_stroke_color(ctx, c_hatch);
+	bool prev_night = false;
+	for (int x = graph_x; x < bounds.size.w; x++) {
+		int m = now_min + (int)((long)(x - x_now) * span_min / graph_w);
+		bool night = prv_is_night(tl, m);
+		if (x > graph_x && night != prev_night)
+			prv_vrun(ctx, night ? x : x - 1, TC_TOP, th - 1, 1, c_hatch);
+		prev_night = night;
+		if (!night)
+			continue;
+		for (int y = TC_TOP; y < th; y++)
+			if ((x + org.x + y + org.y) % 5 == 0)
+				graphics_draw_pixel(ctx, GPoint(x, y));
+	}
+
+	/* Lines: chance, feels-like (dashed), temperature on top. */
+	int prev = -1;
+	for (int x = graph_x; x <= x_last && x < bounds.size.w; x++) {
+		int y = prv_col_y(tl->ppy, x, graph_x, graph_w, total_hours);
+		prv_vrun(ctx, x, prev < 0 ? y : prev, y, 2, c_pline);
+		prev = y;
+	}
+	if (show_apt) {
+		prev = -1;
+		for (int x = graph_x; x <= x_last && x < bounds.size.w; x++) {
+			int y = prv_col_y(tl->apy, x, graph_x, graph_w, total_hours);
+			if ((x + org.x) % 6 < 4)
+				prv_vrun(ctx, x, prev < 0 ? y : prev, y, 1, fg);
+			prev = y;
+		}
+	}
+	prev = -1;
+	for (int x = graph_x; x <= x_last && x < bounds.size.w; x++) {
+		int y = prv_col_y(tl->spy, x, graph_x, graph_w, total_hours);
+		prv_vrun(ctx, x, prev < 0 ? y : prev, y, 2, c_temp);
+		prev = y;
+	}
+
+	NeedleMode nm = settings_get()->needle_mode;
+	if (nm == NEEDLE_BOTH || nm == NEEDLE_BELOW)
+		prv_vrun(ctx, x_now, TC_TOP, th - 1, 1, fg);
+
+	/* Hour ticks on clock hours, labels every 3 h. */
+	if (hours_on) {
+		GFont hf = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+		int first = -(now_min % 60); /* minutes to the hour at or before now */
+		graphics_context_set_text_color(ctx, c_hour);
+		for (int dm = first - (int)span_min; dm <= (int)span_min; dm += 60) {
+			int x = x_now + (int)((long)dm * graph_w / span_min);
+			if (x < graph_x || x >= bounds.size.w)
+				continue;
+			int hr = ((now_min + dm) / 60 % 24 + 24) % 24;
+			bool lbl = hr % 3 == 0 && x > TC_LBL_W + 3 && x < bounds.size.w - 6;
+			if (!lbl) {
+				prv_vrun(ctx, x, th + 1, th + 1, 2, c_hour);
+				continue;
+			}
+			char hb[4];
+			snprintf(hb, sizeof(hb), "%d", hr);
+			graphics_draw_text(ctx, hb, hf, GRect(x + 1 - 12, th + 2 - 5, 24, 16),
+			                   GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+		}
+	}
+
+	/* Past one step dimmer; the labels below stay at full strength. */
+	if (x_now > 0)
+		prv_dim_rect(ctx, org.x, org.x + x_now, org.y, org.y + lh, is_light);
+
+	GFont f18 = fonts_get_system_font(FONT_KEY_GOTHIC_18);
+	GFont f18b = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
+	graphics_context_set_text_color(ctx, fg);
+	const char *lbl[3] = {high_buf, curr_buf, low_buf};
+	for (int i = 0; i < 3; i++) {
+		/* zone (th + 2) / 3; Gothic 18 digit ink: box rows +7..+17 */
+		int ink = ((th + 2) * i * 2 + (th + 2) - 3 * 11 + 3) / 6;
+		graphics_draw_text(ctx, lbl[i], i == 1 ? f18b : f18, GRect(0, ink - 7, TC_LBL_W, 22),
+		                   GTextOverflowModeFill, GTextAlignmentRight, NULL);
+	}
+}
+#endif
+
 static void prv_update_proc(Layer *layer, GContext *ctx) {
 	TempLayer *tl = *(TempLayer **)layer_get_data(layer);
 	GRect bounds = layer_get_bounds(layer);
@@ -278,6 +464,15 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
 	int t_range = t_max - t_min;
 	if (t_range < 1)
 		t_range = 1;
+#if defined(PBL_PLATFORM_EMERY)
+	(void)zone_h;
+	(void)font_sm;
+	(void)font_md;
+	(void)sm_h;
+	(void)md_h;
+	prv_draw_chart_emery(layer, ctx, tl, total_hours, t_min, t_range, show_apt, is_light);
+	return;
+#endif
 
 #if defined(PBL_ROUND)
 	/* Arc (2.8.3): labels live outside the band now, so the curve uses the
@@ -432,6 +627,9 @@ TempLayer *temp_layer_create(GRect frame) {
 	tl->celsius = false;
 	memset(tl->hourly, 0, sizeof(tl->hourly));
 	memset(tl->apparent_hourly, 0, sizeof(tl->apparent_hourly));
+	memset(tl->prob, 0, sizeof(tl->prob));
+	tl->rise_min = -1;
+	tl->set_min = -1;
 
 	tl->layer = layer_create_with_data(frame, sizeof(TempLayer *));
 	*(TempLayer **)layer_get_data(tl->layer) = tl;
@@ -521,5 +719,57 @@ void temp_layer_draw_labels_mapped(TempLayer *tl, GContext *ctx,
 	                   GTextOverflowModeFill, GTextAlignmentLeft, NULL);
 	graphics_draw_text(ctx, high_buf, font_sm, GRect(x0 + cl.w + gap + cc.w + gap, base - 16, ch.w + 2, 22),
 	                   GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+}
+#endif
+
+void temp_layer_set_sky(TempLayer *layer, const uint8_t *prob, int rise_min, int set_min) {
+	if (!layer)
+		return;
+	if (prob)
+		memcpy(layer->prob, prob, sizeof(layer->prob));
+	else
+		memset(layer->prob, 0, sizeof(layer->prob));
+	layer->rise_min = (int16_t)rise_min;
+	layer->set_min = (int16_t)set_min;
+	layer_mark_dirty(layer->layer);
+}
+
+#if defined(PBL_PLATFORM_EMERY)
+/* 4.1.0: night hatch over the upper strips (layer coords rows y0..y1),
+ * same pattern and time mapping as the meteogram. */
+void temp_layer_draw_night(TempLayer *tl, Layer *layer, GContext *ctx, int y0, int y1) {
+	if (!tl || tl->rise_min < 0)
+		return;
+	GRect b = layer_get_bounds(layer);
+	GPoint org = layer_get_frame(layer).origin;
+	int graph_x = GRAPH_OFFSET_X, graph_w = b.size.w - graph_x;
+	int x_now = graph_now_x(graph_x, graph_w);
+	long span_min = (long)graph_get_total_hours() * 60;
+	time_t now_t = time(NULL);
+	struct tm *lt = localtime(&now_t);
+	int now_min = lt ? lt->tm_hour * 60 + lt->tm_min : 0;
+	GColor c = settings_get()->light_theme ? GColorLightGray : GColorDarkGray;
+	graphics_context_set_stroke_color(ctx, c);
+	bool prev = false;
+	for (int x = graph_x; x < b.size.w; x++) {
+		bool night = prv_is_night(tl, now_min + (int)((long)(x - x_now) * span_min / graph_w));
+		if (x > graph_x && night != prev)
+			prv_vrun(ctx, night ? x : x - 1, y0, y1 - 1, 1, c);
+		prev = night;
+		if (!night)
+			continue;
+		for (int y = y0; y < y1; y++)
+			if ((x + org.x + y + org.y) % 5 == 0)
+				graphics_draw_pixel(ctx, GPoint(x, y));
+	}
+}
+
+void temp_layer_dim_past(Layer *layer, GContext *ctx) {
+	GRect b = layer_get_bounds(layer);
+	GPoint org = layer_get_frame(layer).origin;
+	int x_now = graph_now_x(GRAPH_OFFSET_X, b.size.w - GRAPH_OFFSET_X);
+	if (x_now > 0)
+		prv_dim_rect(ctx, org.x, org.x + x_now, org.y, org.y + b.size.h,
+		             settings_get()->light_theme);
 }
 #endif

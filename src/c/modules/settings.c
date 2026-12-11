@@ -26,7 +26,7 @@ static AppTimer *s_tap_save_timer;
 static const Settings s_defaults = {
     .temp_unit_celsius = true,
     .light_theme = true,
-    .date_format = "%A, %b %d",
+    .date_format = "%a %d", /* 4.1.0: "Wed 9" */
     .fetch_interval_min = DEFAULT_FETCH_INTERVAL_MIN,
     .infill_mode = INFILL_FUTURE,
     .needle_mode = NEEDLE_BOTH,
@@ -50,7 +50,7 @@ static const Settings s_defaults = {
     .fog_indicator = true,
     .flick_action = FLICK_ACTION_RANGE,
     .event_hide = 0,
-    .rain_height = RAIN_HEIGHT_PROBABILITY,
+    .rain_height = RAIN_HEIGHT_AMOUNT_COLOR, /* 4.1.0 fresh installs; old blobs keep theirs */
     .cloud_thick = CLOUD_THICKNESS_ON,
     .leading_zero = LEADING_ZERO_AUTO,
     .phone_alarm_off = 0,

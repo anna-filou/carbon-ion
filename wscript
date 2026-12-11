@@ -70,6 +70,8 @@ def build(ctx):
 			ctx.env.append_value('CFLAGS', ['-DDEMO_SCENARIO=' + demo_scenario])
 			if demo_alarm:
 				ctx.env.append_value('CFLAGS', ['-DDEMO_PHONE_ALARM_MIN=' + demo_alarm])
+			if os.environ.get('DEMO_DARK'):  # 4.1.0: dark theme screenshots
+				ctx.env.append_value('CFLAGS', ['-DDEMO_DARK=1'])
 		app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
 		c_sources = [n for n in ctx.path.ant_glob('src/c/**/*.c')
 		             if 'icon_bar_layer.c' not in n.abspath()]

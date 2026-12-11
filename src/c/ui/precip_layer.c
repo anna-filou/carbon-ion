@@ -39,6 +39,32 @@ static GColor prv_bar_color(uint8_t kind, bool heavy, bool light) {
 		             : (light ? GColorVividCerulean : GColorCobaltBlue); /* 3.0.1: light rain on light Picton -> VividCerulean */
 	}
 }
+
+/* 4.1.0 "Amount + colour": the chance in three steps (< 30, 30-60, > 60 %)
+ * is the colour's strength, per kind and theme. */
+static GColor prv_tier_color(uint8_t kind, int prob, bool light) {
+	int t = prob < 30 ? 0 : (prob <= 60 ? 1 : 2);
+	static const uint8_t dark_rain[3] = {GColorDukeBlueARGB8, GColorCobaltBlueARGB8, GColorPictonBlueARGB8};
+	static const uint8_t dark_snow[3] = {GColorDarkGrayARGB8, GColorLightGrayARGB8, GColorWhiteARGB8};
+	static const uint8_t dark_mix[3] = {GColorMidnightGreenARGB8, GColorTiffanyBlueARGB8, GColorElectricBlueARGB8};
+	static const uint8_t light_rain[3] = {GColorCelesteARGB8, GColorPictonBlueARGB8, GColorCobaltBlueARGB8};
+	static const uint8_t light_snow[3] = {GColorLightGrayARGB8, GColorDarkGrayARGB8, GColorBlackARGB8};
+	static const uint8_t light_mix[3] = {GColorCadetBlueARGB8, GColorTiffanyBlueARGB8, GColorMidnightGreenARGB8};
+	const uint8_t *tab;
+	switch (kind) {
+	case PRECIP_KIND_HAIL:
+		return GColorBabyBlueEyes;
+	case PRECIP_KIND_SNOW:
+		tab = light ? light_snow : dark_snow;
+		break;
+	case PRECIP_KIND_MIX:
+		tab = light ? light_mix : dark_mix;
+		break;
+	default:
+		tab = light ? light_rain : dark_rain;
+	}
+	return (GColor){.argb = tab[t]};
+}
 #endif
 
 /* Amount mode: shade 2 solid, 1 checker, 0 sparse dots; the tip row is solid. */
@@ -118,7 +144,11 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
 
 	int min_prob = prv_precip_min_prob(settings_get()->precip_sensitivity);
 	uint8_t rh = settings_get()->rain_height;
-	bool amount = pl->have_mm && (rh == RAIN_HEIGHT_AMOUNT || rh == RAIN_HEIGHT_AMOUNT_LINE);
+	bool amount = pl->have_mm && (rh == RAIN_HEIGHT_AMOUNT || rh == RAIN_HEIGHT_AMOUNT_LINE ||
+	                              rh == RAIN_HEIGHT_AMOUNT_COLOR);
+	/* 4.1.0 Amount + colour: solid amount bars coloured by chance. Without
+	 * provider amounts it falls back to the probability height. */
+	bool tiers = rh == RAIN_HEIGHT_AMOUNT_COLOR;
 	/* 3.1.3 Amount + line: solid amount bars, chance as a 1 px line on top. */
 	bool line = amount && rh == RAIN_HEIGHT_AMOUNT_LINE;
 #if defined(PBL_COLOR)
@@ -152,20 +182,21 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
 #if defined(PBL_COLOR)
 		uint8_t code = pl->hourly_code[i];
 		uint8_t kind = precip_kind(code);
-		GColor col = prv_bar_color(kind, precip_is_heavy(code, pl->have_mm, pl->mm[i]), light);
+		GColor col = tiers ? prv_tier_color(kind, prob, light)
+		                   : prv_bar_color(kind, precip_is_heavy(code, pl->have_mm, pl->mm[i]), light);
 #else
 		GColor col = GColorWhite;
 #endif
 		graphics_context_set_fill_color(ctx, col);
 		graphics_context_set_stroke_color(ctx, col);
-		if (line)
+		if (line || tiers)
 			graphics_fill_rect(ctx, GRect(x0, 0, bar_w, bar_h), 0, GCornerNone);
 		else if (amount)
 			prv_fill_shaded(ctx, x0, bar_w, bar_h, precip_prob_shade((uint8_t)prob));
 		else
 			graphics_fill_rect(ctx, GRect(x0, 0, bar_w, bar_h), 0, GCornerNone);
 #if defined(PBL_COLOR)
-		if (kind == PRECIP_KIND_HAIL && light) {
+		if (kind == PRECIP_KIND_HAIL && light && !tiers) {
 			graphics_context_set_stroke_color(ctx, GColorLiberty);
 			graphics_draw_rect(ctx, GRect(x0, 0, bar_w, bar_h));
 		}

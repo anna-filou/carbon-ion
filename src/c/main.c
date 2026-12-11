@@ -139,6 +139,17 @@ static TempLayer *s_temp_layer;
 #if defined(PBL_ROUND)
 static Layer *s_arc_layer;
 #endif
+#if defined(PBL_PLATFORM_EMERY)
+/* 4.1.0: night hatch behind the strips, past dimmed over them. */
+static Layer *s_night_layer;
+static Layer *s_dim_layer;
+static void prv_night_update_proc(Layer *layer, GContext *ctx) {
+	temp_layer_draw_night(s_temp_layer, layer, ctx, 0, layer_get_bounds(layer).size.h);
+}
+static void prv_dim_update_proc(Layer *layer, GContext *ctx) {
+	temp_layer_dim_past(layer, ctx);
+}
+#endif
 
 static WeatherData s_weather;
 static uint32_t s_request_seq;
@@ -390,6 +401,7 @@ static void prv_push_weather_to_layers(struct tm *now) {
 		                        true);
 		temp_layer_set_current_hour(s_temp_layer, current_hour, 0);
 		temp_layer_set_expired(s_temp_layer, false);
+		temp_layer_set_sky(s_temp_layer, NULL, -1, -1);
 		time_layer_set_condition(s_time_layer,
 		                         WEATHER_CONDITION_UNKNOWN, true);
 		time_layer_set_outlook(s_time_layer, NULL);
@@ -490,6 +502,7 @@ static void prv_push_weather_to_layers(struct tm *now) {
 	                    hours_remaining);
 	time_layer_set_city(s_time_layer, s_weather.city_name);
 	time_layer_set_outlook(s_time_layer, expired ? NULL : &s_weather.outlook);
+	temp_layer_set_sky(s_temp_layer, v->precip, rise_min, set_min);
 	event_layer_set_bft(s_event_layer, v->bft);
 }
 
@@ -1188,6 +1201,12 @@ static void prv_relayout_graph_stack(void) {
 
 	layer_set_frame(time_layer_get_layer(s_time_layer),
 	                GRect(0, time_y, w, TL_TIME_BLOCK_H));
+#if defined(PBL_PLATFORM_EMERY)
+	if (s_night_layer) {
+		layer_set_frame(s_night_layer, GRect(0, STACK_TOP + DAYLIGHT_H, w, time_y - STACK_TOP - DAYLIGHT_H));
+		layer_set_frame(s_dim_layer, GRect(0, 0, w, time_y));
+	}
+#endif
 
 	layer_mark_dirty(cloud_layer_get_layer(s_cloud_layer));
 	layer_mark_dirty(precip_layer_get_layer(s_precip_layer));
@@ -1234,6 +1253,14 @@ static void prv_window_load(Window *window) {
 
 	// Time block — centered between top graphs and bottom meteogram
 	int time_y = prv_time_y(bounds);
+#if defined(PBL_PLATFORM_EMERY)
+	s_night_layer = layer_create(GRect(0, STACK_TOP + DAYLIGHT_H, w, time_y - STACK_TOP - DAYLIGHT_H));
+	layer_set_update_proc(s_night_layer, prv_night_update_proc);
+	layer_insert_above_sibling(s_night_layer, daylight_layer_get_layer(s_daylight_layer));
+	s_dim_layer = layer_create(GRect(0, 0, w, time_y));
+	layer_set_update_proc(s_dim_layer, prv_dim_update_proc);
+	layer_add_child(root, s_dim_layer);
+#endif
 	s_time_layer = time_layer_create(GRect(0, time_y, w, TL_TIME_BLOCK_H));
 	layer_add_child(root, time_layer_get_layer(s_time_layer));
 
@@ -1309,6 +1336,10 @@ static void prv_window_unload(Window *window) {
 #endif
 	time_layer_destroy(s_time_layer);
 	temp_layer_destroy(s_temp_layer);
+#if defined(PBL_PLATFORM_EMERY)
+	layer_destroy(s_night_layer);
+	layer_destroy(s_dim_layer);
+#endif
 }
 
 //

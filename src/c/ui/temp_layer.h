@@ -28,6 +28,14 @@ void temp_layer_set_expired(TempLayer *layer, bool expired);
 // touching graph data. Pass hours_remaining=0 when no data is available.
 void temp_layer_set_current_hour(TempLayer *layer, uint8_t current_hour,
                                  uint8_t hours_remaining);
+/* 4.1.0: chance of precipitation per hour (same indexing as hourly, may be
+ * NULL) and sunrise/sunset in minutes after midnight (-1 = unknown). */
+void temp_layer_set_sky(TempLayer *layer, const uint8_t *prob, int rise_min, int set_min);
+#if defined(PBL_PLATFORM_EMERY)
+void temp_layer_draw_night(TempLayer *tl, Layer *layer, GContext *ctx, int y0, int y1);
+/* Dim the part of `layer` left of the now line by one palette step. */
+void temp_layer_dim_past(Layer *layer, GContext *ctx);
+#endif
 #if defined(PBL_ROUND)
 // Round arc mode: draw current + low-high upright next to the mapped needle.
 void temp_layer_draw_labels_mapped(TempLayer *layer, GContext *ctx,

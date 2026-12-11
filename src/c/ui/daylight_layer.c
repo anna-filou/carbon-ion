@@ -535,6 +535,15 @@ static void prv_draw_needle(const DrawCtx *d) {
 		gx_fill_rect(d->ctx, &t, GRect(-1, 0, 2, d->line_y + 7), c);
 		return;
 	}
+#if defined(PBL_PLATFORM_EMERY)
+	/* 4.1.0: 1 px now line in the theme ink with a 5 px cap (thin red is
+	 * hard to see on the real screen). */
+	c = d->is_light ? GColorBlack : GColorWhite;
+	graphics_context_set_fill_color(d->ctx, c);
+	graphics_fill_rect(d->ctx, GRect(d->x_now - 2, 0, 5, 1), 0, GCornerNone);
+	graphics_fill_rect(d->ctx, GRect(d->x_now, 0, 1, d->line_y + 7), 0, GCornerNone);
+	return;
+#endif
 	graphics_context_set_fill_color(d->ctx, c);
 	graphics_fill_rect(d->ctx, GRect(d->x_now - 1, 0, 2, d->line_y + 7), 0, GCornerNone);
 }

@@ -267,6 +267,10 @@ void demo_data_load(WeatherData *weather, Settings *settings) {
 	// Chicago uses Fahrenheit
 	if (settings) {
 		settings->temp_unit_celsius = false;
+#if defined(DEMO_DARK)
+		settings->light_theme = false;
+		settings->theme_auto = 0;
+#endif
 	}
 }
 
