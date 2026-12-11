@@ -29,9 +29,10 @@
 #define GRAPH_OFFSET_X 0
 
 // Number of hourly slots displayed across all graph layers:
-// Forecast 12/18/24/36/48h (Clay value, or tapped override); past = forecast/4
-// (integer, so 18h → 4h past, 22h total). Needle sits at past/total of the
-// width — exactly 1/5 except at 18h — use graph_now_x() everywhere.
+// Forecast 12/18/24/36/48h (Clay value, or tapped override). 4.1.0: the past
+// is only as wide as the temperature labels: about an eighth of the range,
+// rounded (12 → 2, 18 → 2, 24 → 3, 36 → 5, 48 → 6 h). Use graph_now_x()
+// everywhere for the needle.
 #include "../modules/settings.h"
 
 static inline int graph_get_forecast_hours(void) {
@@ -42,12 +43,12 @@ static inline int graph_get_forecast_hours(void) {
 }
 
 static inline int graph_get_past_hours(void) {
-	return graph_get_forecast_hours() / 4;
+	return (graph_get_forecast_hours() + 4) / 8;
 }
 
 static inline int graph_get_total_hours(void) {
 	int fh = graph_get_forecast_hours();
-	return fh + fh / 4;
+	return fh + (fh + 4) / 8;
 }
 
 /* X of the "now" needle: same column grid as hourly data (col = past). */

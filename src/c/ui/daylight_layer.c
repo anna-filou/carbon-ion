@@ -185,7 +185,7 @@ static GColor prv_event_color(uint8_t id, bool is_light) {
 	case 8: return GColorTiffanyBlue;
 	case 9: return GColorFashionMagenta;
 	case 10: return GColorInchworm;
-	case 11: return GColorDarkCandyAppleRed;
+	case 11: return GColorMelon; /* 4.1.0: was dark red, hard to see on the watch */
 	case 12: return GColorPictonBlue;
 	case 13: return GColorMintGreen;
 	case 14: return GColorIndigo;
@@ -673,4 +673,34 @@ void daylight_layer_set_events(DaylightLayer *layer, const TimelineEvent *events
 		layer->events[i] = events[i];
 	}
 	layer_mark_dirty(layer->layer);
+}
+
+GColor daylight_event_color(uint8_t id, bool is_light) {
+	return prv_event_color(id, is_light);
+}
+
+/* 4.1.0: next event starting after now and within `ahead` seconds; all-day
+ * events (local midnight, 23 h or longer) don't count. */
+bool daylight_layer_next_event(DaylightLayer *dl, time_t now, long ahead, time_t *start,
+                               uint8_t *color) {
+	if (!dl)
+		return false;
+	bool found = false;
+	for (int i = 0; i < dl->event_count; i++) {
+		const TimelineEvent *e = &dl->events[i];
+		time_t st = (time_t)e->start_time;
+		if (st <= now || (long)(st - now) > ahead)
+			continue;
+		if ((long)(e->end_time - e->start_time) >= 23 * 3600) {
+			struct tm lt = *localtime(&st);
+			if (lt.tm_hour == 0 && lt.tm_min == 0)
+				continue;
+		}
+		if (!found || st < *start) {
+			*start = st;
+			*color = e->color;
+			found = true;
+		}
+	}
+	return found;
 }

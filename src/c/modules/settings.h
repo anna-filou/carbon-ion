@@ -41,11 +41,11 @@ typedef enum {
 } TimelineBatteryMode;
 
 typedef enum {
-	TIMELINE_WINDOW_12H = 12, // 12h future + 3h past = 15h total
-	TIMELINE_WINDOW_18H = 18, // 18h future + 4h past = 22h total (integer /4)
-	TIMELINE_WINDOW_24H = 24, // 24h future + 6h past = 30h total (default)
-	TIMELINE_WINDOW_36H = 36, // 36h future + 9h past = 45h total
-	TIMELINE_WINDOW_48H = 48, // 48h future + 12h past = 60h total
+	TIMELINE_WINDOW_12H = 12, // 12h future + 2h past (4.1.0: past = (range + 4) / 8)
+	TIMELINE_WINDOW_18H = 18, // 18h future + 2h past
+	TIMELINE_WINDOW_24H = 24, // 24h future + 3h past (default)
+	TIMELINE_WINDOW_36H = 36, // 36h future + 5h past
+	TIMELINE_WINDOW_48H = 48, // 48h future + 6h past
 } TimelineWindow;
 
 
@@ -111,6 +111,7 @@ typedef enum {
 	RAIN_HEIGHT_PROBABILITY = 0, /* bar height = chance (default) */
 	RAIN_HEIGHT_AMOUNT = 1,      /* 2.9.6: height = mm/h, chance as shading (dots) */
 	RAIN_HEIGHT_AMOUNT_LINE = 2, /* 3.1.3: height = mm/h, solid bars + orange chance line */
+	RAIN_HEIGHT_AMOUNT_COLOR = 3, /* 4.1.0: height = mm/h, colour = chance (3 steps) */
 } RainHeightMode;
 
 typedef enum {
@@ -155,6 +156,9 @@ typedef enum {
 #define KEY_SETTING_LEADING_ZERO MESSAGE_KEY_SETTING_LEADING_ZERO /* 3.0.3: LeadingZeroMode */
 #define KEY_SETTING_PHONE_ALARM MESSAGE_KEY_SETTING_PHONE_ALARM /* 3.3.0: show the phone alarm on the date line */
 #define KEY_SETTING_FEELS_LIKE MESSAGE_KEY_SETTING_FEELS_LIKE /* 4.0.0: show the feels-like line (1 = on, default) */
+#define KEY_SETTING_SHOW_HOURS MESSAGE_KEY_SETTING_SHOW_HOURS /* 4.1.0: hour labels under the chart (1 = on, default) */
+#define KEY_SETTING_SHOW_SLEEP MESSAGE_KEY_SETTING_SHOW_SLEEP /* 4.1.0: last night's sleep under the clock (1 = on, default) */
+#define THEME_VALUE_AUTO 2 /* 4.1.0: SETTING_LIGHT_THEME 0 dark, 1 light, 2 auto (light from sunrise to sunset) */
 #define KEY_SETTING_EVENT_FLAGS MESSAGE_KEY_SETTING_EVENT_FLAGS /* 2.9.3: EVENT_HIDE_* mask */
 #define EVENT_HIDE_THUNDER 0x01
 #define EVENT_HIDE_TORNADO 0x02
@@ -227,6 +231,10 @@ typedef struct {
 	                                      * also from older blobs) shows it */
 	uint8_t feels_like_off;              /* 4.0.0: 1 hides the feels-like line; 0 (default,
 	                                      * also from older blobs / tail padding) shows it */
+	uint8_t theme_auto;                  /* 4.1.0: 1 = light from sunrise to sunset; light_theme
+	                                      * then follows the sun (runtime, see main.c) */
+	uint8_t hours_off;                   /* 4.1.0: 1 hides the hour labels under the chart */
+	uint8_t sleep_off;                   /* 4.1.0: 1 hides the sleep time under the clock */
 } Settings;
 
 /* 2.8.0: false when the weather provider has no low/mid/high cloud layers;

@@ -35,7 +35,16 @@
 #endif
 // Total visible block height used by main.c to size the layer frame.
 // -1 on the city band (tighter under location/condition), -1 between time and date.
+#if defined(PBL_PLATFORM_EMERY)
+/* 4.1.0: weather line above the clock and date / steps / sleep below it, in
+ * Gothic 24 Bold; the block fills the whole gap between the strips and the
+ * chart (73..172). Ink rows inside the block: line 3..16, clock 23..65,
+ * line 72..85 (as tools/mockup/weather-line.html). */
+#define TL_INFO_LINES 1
+#define TL_TIME_BLOCK_H 99
+#else
 #define TL_TIME_BLOCK_H ((TL_SMALL_H - TL_TIME_PAD - 1) + TL_TIME_H + (TL_SMALL_H - 1))
+#endif
 
 typedef struct TimeLayer TimeLayer;
 
@@ -49,3 +58,8 @@ void time_layer_set_status(TimeLayer *layer, bool bt_connected, bool quiet_time)
 void time_layer_update(TimeLayer *layer, struct tm *tick_time,
                        const Settings *settings);
 void time_layer_set_steps(TimeLayer *layer, int steps);
+/* 4.1.0 (emery): the weather line's outlook (NULL = none), the next calendar
+ * event (start 0 = none) and last night's sleep (seconds, 0 = none). */
+void time_layer_set_outlook(TimeLayer *layer, const WeatherOutlook *outlook);
+void time_layer_set_next_event(TimeLayer *layer, time_t start, GColor color);
+void time_layer_set_sleep(TimeLayer *layer, int seconds);

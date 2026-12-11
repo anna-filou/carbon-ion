@@ -30,6 +30,8 @@ Layer *event_layer_get_layer(EventLayer *layer);
 void event_layer_set_data(EventLayer *layer, const uint8_t *hourly_code,
                           const uint8_t *fog, const uint8_t *wind,
                           const uint8_t *storm, uint8_t hours_remaining);
+// 4.1.0: per-hour sustained wind in Beaufort (may be NULL), same indexing.
+void event_layer_set_bft(EventLayer *layer, const uint8_t *bft);
 #if defined(PBL_ROUND)
 // Round arc mode: draw the span glyphs upright at map(screen-src x, y).
 void event_layer_draw_icons_mapped(EventLayer *layer, GContext *ctx,

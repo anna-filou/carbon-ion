@@ -11,6 +11,8 @@
 #include "../modules/settings.h"
 #include "../modules/phone_alarm.h"
 #include "../generated/icons.h"
+#include "../modules/outlook.h"
+#include "pixmaps.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,6 +46,14 @@ struct TimeLayer {
 	char alarm_buf[16];      /* 3.3.0: "05:55", "Mon 05:55", "5:55 AM" */
 	const char *alarm_date;  /* date_buf or date_short_buf, whichever fits */
 	GColor date_color;
+	/* 4.1.0 (emery): one overlay draws the lines above and below the clock */
+	Layer *info_layer;
+	WeatherOutlook outlook;
+	bool outlook_ok;
+	time_t next_event;
+	GColor next_event_col;
+	int steps_raw;
+	int sleep_sec;
 };
 
 /* 2.9.5: both status icons are solid rounded badges with an identical
@@ -75,24 +85,26 @@ static const char *const s_bt_off_bits[STATUS_ICON_H] = {
 	"  ###########  ",
 };
 
+/* 4.1.0: outlined speaker with an X (muted); ink only, no badge knock-out,
+ * in the same 15 x 17 cell. */
 static const char *const s_quiet_bits[STATUS_ICON_H] = {
-	"  ###########  ",
-	" ############# ",
-	"#.#############",
-	"##.####.#######",
-	"###.##...######",
-	"####......#####",
-	"######....#####",
-	"#####.#...#####",
-	"####...#...####",
-	"####....#..####",
-	"###......#..###",
-	"##........#..##",
-	"###########.###",
-	"######...###.##",
-	"#############.#",
-	" ############# ",
-	"  ###########  ",
+	"               ",
+	"               ",
+	"      #        ",
+	"     ##        ",
+	"    # #        ",
+	"####  #        ",
+	"#     #        ",
+	"#     # #   #  ",
+	"#     #  # #   ",
+	"#     #   #    ",
+	"#     #  # #   ",
+	"#     # #   #  ",
+	"####  #        ",
+	"    # #        ",
+	"     ##        ",
+	"      #        ",
+	"               ",
 };
 
 /* Draws one pixel map as horizontal runs (crisp, no anti-aliasing). */
@@ -314,6 +326,14 @@ static void prv_update_location_row(TimeLayer *tl) {
 		return;
 	GRect frame = layer_get_frame(tl->container);
 	int w = frame.size.w;
+#if defined(TL_INFO_LINES)
+	/* 4.1.0: the weather line replaces the city and condition icon. */
+	layer_set_hidden(text_layer_get_layer(tl->city_label), true);
+	layer_set_hidden(text_layer_get_layer(tl->cond_label), true);
+	(void)frame;
+	(void)w;
+	return;
+#endif
 	GFont city_font = fonts_get_system_font(TL_SMALL_FONT_KEY);
 	GColor col = tl->light_theme ? GColorBlack : GColorWhite;
 	text_layer_set_text_color(tl->city_label, col);
@@ -586,6 +606,236 @@ static void prv_layout_step_label(TimeLayer *tl) {
 	text_layer_set_text_alignment(tl->step_k_label, GTextAlignmentCenter);
 }
 
+#if defined(TL_INFO_LINES)
+/* ---- 4.1.0 (emery): lines above and below the clock --------------------
+ * Gothic 24 Bold; its cap/digit ink sits at box rows +10..+23 (14 rows), so
+ * boxes start 10 px above the wanted ink top. Icons are pixel maps centred
+ * on the cap height. */
+#define TL_LINE_FONT FONT_KEY_GOTHIC_24_BOLD
+#define TL_LINE_INK_TOP 10
+#define TL_LINE_CAP 14
+#define TL_TOP_INK_Y 3     /* block row of the upper line's ink */
+#define TL_BOTTOM_INK_Y 72 /* block row of the lower line's ink */
+#define TL_CLOCK_INK_Y 23  /* block row of the clock's ink */
+#define TL_EDGE 3          /* date / sleep distance from the screen edges */
+#define TL_EVENT_AHEAD (12 * 3600) /* calendar part: events starting within 12 h */
+
+static int prv_line_w(const char *str) {
+	if (!str || !str[0])
+		return 0;
+	return graphics_text_layout_get_content_size(str, fonts_get_system_font(TL_LINE_FONT),
+	                                             GRect(0, 0, 400, 32), GTextOverflowModeFill,
+	                                             GTextAlignmentLeft).w;
+}
+
+static void prv_line_text(GContext *ctx, const char *str, int x, int ink_y, int w) {
+	graphics_draw_text(ctx, str, fonts_get_system_font(TL_LINE_FONT),
+	                   GRect(x, ink_y - TL_LINE_INK_TOP, w + 4, 32), GTextOverflowModeFill,
+	                   GTextAlignmentLeft, NULL);
+}
+
+/* Pixel map centred on the cap height of a line whose ink starts at ink_y. */
+static void prv_line_icon(GContext *ctx, const char *const *bits, int w, int h, int x, int ink_y,
+                          GColor col) {
+	graphics_context_set_fill_color(ctx, col);
+	prv_draw_bits(ctx, bits, w, h, x, ink_y + (TL_LINE_CAP - h) / 2);
+}
+
+typedef struct {
+	const char *const *bits;
+	int w, h;
+	GColor col;
+} TlIcon;
+
+/* Icon for the weather line (bits NULL = none). */
+static TlIcon prv_outlook_icon(int shown, const WeatherOutlook *o, bool light) {
+	TlIcon ic = {NULL, 0, 0, GColorClear};
+#if defined(PBL_COLOR)
+	if (shown == OL_WIND) {
+		/* Dark reds vanish on the watch: Melon above 7 Bft, yellow below. */
+		ic = (TlIcon){s_icon_wind, ICON_WIND_W, ICON_WIND_H,
+		              o->bft > 7 ? (light ? GColorRed : GColorMelon) : (light ? GColorWindsorTan : GColorYellow)};
+	} else if (shown == OL_PRECIP_NOW) {
+		switch (o->kind) {
+		case OL_DRIZZLE:
+			ic = (TlIcon){s_icon_drop, ICON_DROP_W, ICON_DROP_H, light ? GColorCobaltBlue : GColorPictonBlue};
+			break;
+		case OL_SNOW:
+			ic = (TlIcon){s_icon_snow, ICON_SNOW_W, ICON_SNOW_H, light ? GColorBlack : GColorWhite};
+			break;
+		case OL_STORM:
+			ic = (TlIcon){s_icon_storm, ICON_STORM_W, ICON_STORM_H, light ? GColorChromeYellow : GColorYellow};
+			break;
+		case OL_SLEET:
+			ic = (TlIcon){s_icon_drops, ICON_DROPS_W, ICON_DROPS_H, light ? GColorTiffanyBlue : GColorElectricBlue};
+			break;
+		case OL_HAIL:
+			ic = (TlIcon){s_icon_drops, ICON_DROPS_W, ICON_DROPS_H, light ? GColorCobaltBlue : GColorBabyBlueEyes};
+			break;
+		default:
+			ic = (TlIcon){s_icon_drops, ICON_DROPS_W, ICON_DROPS_H, light ? GColorCobaltBlue : GColorPictonBlue};
+			break;
+		}
+	}
+#else
+	(void)o;
+	(void)light;
+	if (shown == OL_WIND)
+		ic = (TlIcon){s_icon_wind, ICON_WIND_W, ICON_WIND_H, GColorWhite};
+	else if (shown == OL_PRECIP_NOW)
+		ic = (TlIcon){s_icon_drops, ICON_DROPS_W, ICON_DROPS_H, GColorWhite};
+#endif
+	return ic;
+}
+
+#if defined(DEMO_SCENARIO)
+static time_t s_demo_now; /* demo builds: the frozen scenario clock */
+#endif
+static time_t prv_info_now(void) {
+#if defined(DEMO_SCENARIO)
+	if (s_demo_now)
+		return s_demo_now;
+#endif
+	return time(NULL);
+}
+
+static void prv_draw_top_line(TimeLayer *tl, GContext *ctx, int w, GColor fg, GColor sep_col) {
+	time_t now = prv_info_now();
+	char text[40];
+	text[0] = '\0';
+	int shown = OL_NONE;
+	if (tl->outlook_ok)
+		shown = outlook_format(tl->outlook.type, tl->outlook.kind, tl->outlook.bft, tl->outlook.days,
+		                       tl->outlook.start, tl->outlook.end, now, text, sizeof(text));
+	TlIcon ic = prv_outlook_icon(shown, &tl->outlook, tl->light_theme);
+
+	/* Calendar part: an event starting within 12 h -> "| [cal] 3h". */
+	char rel[12];
+	rel[0] = '\0';
+	if (tl->next_event > now && tl->next_event - now <= TL_EVENT_AHEAD) {
+		long d = (long)(tl->next_event - now);
+		if (d < 3600)
+			snprintf(rel, sizeof(rel), "%ldm", (d + 59) / 60);
+		else
+			snprintf(rel, sizeof(rel), "%ldh", (d + 1800) / 3600);
+	}
+
+	enum { ICON_GAP = 5, SEP_W = 13 };
+	int tw = prv_line_w(text);
+	int main_w = (ic.bits ? ic.w + (text[0] ? ICON_GAP : 0) : 0) + tw;
+	int cal_w = rel[0] ? (ICON_CAL_W + ICON_GAP + prv_line_w(rel)) : 0;
+	int total = main_w + (main_w && cal_w ? SEP_W : 0) + cal_w;
+	if (total > w - 4 && main_w) { /* too wide: the weather wins */
+		cal_w = 0;
+		total = main_w;
+	}
+	if (total <= 0)
+		return;
+	int x = (w - total) / 2;
+	int ink = TL_TOP_INK_Y;
+	graphics_context_set_text_color(ctx, fg);
+	if (ic.bits) {
+		prv_line_icon(ctx, ic.bits, ic.w, ic.h, x, ink, ic.col);
+		x += ic.w + (text[0] ? ICON_GAP : 0);
+	}
+	if (text[0]) {
+		prv_line_text(ctx, text, x, ink, tw);
+		x += tw;
+	}
+	if (!cal_w)
+		return;
+	if (main_w) {
+		graphics_context_set_fill_color(ctx, sep_col);
+		graphics_fill_rect(ctx, GRect(x + SEP_W / 2, ink - 1, 1, TL_LINE_CAP + 2), 0, GCornerNone);
+		x += SEP_W;
+	}
+	prv_line_icon(ctx, s_icon_cal, ICON_CAL_W, ICON_CAL_H, x, ink, tl->next_event_col);
+	x += ICON_CAL_W + ICON_GAP;
+	prv_line_text(ctx, rel, x, ink, prv_line_w(rel));
+}
+
+/* Date with the weekday abbreviated (%A -> %a) when the full one is too wide,
+ * and "Wed 9" as the last resort. */
+static void prv_fit_date(TimeLayer *tl, struct tm *t, int avail, char *out, size_t n) {
+	const char *fmt = settings_get()->date_format;
+	prv_format_date(out, n, fmt, t);
+	if (prv_line_w(out) <= avail)
+		return;
+	char short_fmt[sizeof(settings_get()->date_format)];
+	strncpy(short_fmt, fmt, sizeof(short_fmt) - 1);
+	short_fmt[sizeof(short_fmt) - 1] = '\0';
+	char *a = strstr(short_fmt, "%A");
+	if (a) {
+		a[1] = 'a';
+		prv_format_date(out, n, short_fmt, t);
+		if (prv_line_w(out) <= avail)
+			return;
+	}
+	prv_format_date(out, n, "%a %d", t);
+}
+
+static void prv_draw_bottom_line(TimeLayer *tl, GContext *ctx, int w, GColor fg) {
+	const Settings *st = settings_get();
+	int ink = TL_BOTTOM_INK_Y;
+	graphics_context_set_text_color(ctx, fg);
+	enum { STEP_GAP = 3, SLEEP_GAP = 4, MIN_GAP = 6 };
+
+	/* Sleep, right-aligned */
+	int sleep_left = w - TL_EDGE;
+	if (!st->sleep_off && tl->sleep_sec > 0) {
+		char sl[12];
+		outlook_sleep(sl, sizeof(sl), tl->sleep_sec);
+		int sw = prv_line_w(sl);
+		int x = w - TL_EDGE - sw;
+		prv_line_text(ctx, sl, x, ink, sw);
+		x -= SLEEP_GAP + ICON_MOON_W;
+#if defined(PBL_COLOR)
+		GColor mc = tl->light_theme ? GColorVividViolet : GColorLavenderIndigo;
+#else
+		GColor mc = fg;
+#endif
+		prv_line_icon(ctx, s_icon_moon, ICON_MOON_W, ICON_MOON_H, x, ink, mc);
+		sleep_left = x;
+	}
+
+	/* Steps, centred */
+	int steps_left = sleep_left;
+	if (st->show_step_count) {
+		char sb[12];
+		outlook_steps(sb, sizeof(sb), tl->steps_raw);
+		int nw = prv_line_w(sb);
+		int total = ICON_FEET_W + STEP_GAP + nw;
+		int x = (w - total) / 2;
+#if defined(PBL_COLOR)
+		GColor fc = tl->light_theme ? GColorIslamicGreen : GColorMalachite;
+#else
+		GColor fc = fg;
+#endif
+		prv_line_icon(ctx, s_icon_feet, ICON_FEET_W, ICON_FEET_H, x, ink, fc);
+		prv_line_text(ctx, sb, x + ICON_FEET_W + STEP_GAP, ink, nw);
+		steps_left = x;
+	}
+
+	/* Date, left-aligned, in whatever room is left */
+	time_t now = prv_info_now();
+	struct tm t = *localtime(&now);
+	char date[32];
+	prv_fit_date(tl, &t, steps_left - MIN_GAP - TL_EDGE, date, sizeof(date));
+	prv_line_text(ctx, date, TL_EDGE, ink, prv_line_w(date));
+}
+
+static void prv_info_update_proc(Layer *layer, GContext *ctx) {
+	TimeLayer *tl = *(TimeLayer **)layer_get_data(layer);
+	if (!tl)
+		return;
+	int w = layer_get_bounds(layer).size.w;
+	GColor fg = tl->light_theme ? GColorBlack : GColorWhite;
+	GColor sep = tl->light_theme ? GColorLightGray : GColorDarkGray;
+	prv_draw_top_line(tl, ctx, w, fg, sep);
+	prv_draw_bottom_line(tl, ctx, w, fg);
+}
+#endif /* TL_INFO_LINES */
+
 TimeLayer *time_layer_create(GRect frame) {
 	TimeLayer *tl = malloc(sizeof(TimeLayer));
 	if (!tl)
@@ -603,6 +853,13 @@ TimeLayer *time_layer_create(GRect frame) {
 	tl->light_theme = false;
 	tl->show_bt_alert = true;
 	tl->show_silent_mode = true;
+	tl->info_layer = NULL;
+	tl->outlook_ok = false;
+	memset(&tl->outlook, 0, sizeof(tl->outlook));
+	tl->next_event = 0;
+	tl->next_event_col = GColorWhite;
+	tl->steps_raw = 0;
+	tl->sleep_sec = 0;
 
 #if PBL_DISPLAY_HEIGHT >= 228
 	tl->icon_font = fonts_load_custom_font(
@@ -642,6 +899,9 @@ TimeLayer *time_layer_create(GRect frame) {
 	// Shift the time label up by TL_TIME_PAD so visible digits start flush with
 	// city text
 	int time_y = TL_SMALL_H - TL_TIME_PAD - 1;
+#if defined(TL_INFO_LINES)
+	time_y = TL_CLOCK_INK_Y - TL_TIME_PAD; /* 4.1.0: clock ink at block row 23 */
+#endif
 	(void)time_font;
 	tl->time_color = GColorWhite;
 	tl->time_label = layer_create_with_data(GRect(0, time_y, w, TL_TIME_H), sizeof(TimeLayer *));
@@ -703,6 +963,16 @@ TimeLayer *time_layer_create(GRect frame) {
 	layer_set_hidden(tl->date_alarm_layer, true);
 	layer_add_child(tl->container, tl->date_alarm_layer);
 
+#if defined(TL_INFO_LINES)
+	/* 4.1.0: date, steps and city move into the two drawn lines. */
+	layer_set_hidden(text_layer_get_layer(tl->date_label), true);
+	layer_set_hidden(text_layer_get_layer(tl->city_label), true);
+	layer_set_hidden(text_layer_get_layer(tl->cond_label), true);
+	tl->info_layer = layer_create_with_data(GRect(0, 0, w, frame.size.h), sizeof(TimeLayer *));
+	*(TimeLayer **)layer_get_data(tl->info_layer) = tl;
+	layer_set_update_proc(tl->info_layer, prv_info_update_proc);
+	layer_add_child(tl->container, tl->info_layer);
+#endif
 	return tl;
 }
 
@@ -711,6 +981,8 @@ void time_layer_destroy(TimeLayer *layer) {
 		return;
 	layer_destroy(layer->status_layer);
 	layer_destroy(layer->date_alarm_layer);
+	if (layer->info_layer)
+		layer_destroy(layer->info_layer);
 	fonts_unload_custom_font(layer->icon_font);
 	text_layer_destroy(layer->date_label);
 	text_layer_destroy(layer->step_k_label);
@@ -844,6 +1116,17 @@ void time_layer_update(TimeLayer *layer, struct tm *tick_time,
 	layer_set_hidden(text_layer_get_layer(layer->date_label), layer->alarm_date != NULL);
 	layer_set_hidden(layer->date_alarm_layer, layer->alarm_date == NULL);
 	layer_mark_dirty(layer->date_alarm_layer);
+#if defined(TL_INFO_LINES)
+	/* 4.1.0: the drawn lines replace the date row (and the alarm on it). */
+	layer_set_hidden(text_layer_get_layer(layer->date_label), true);
+	layer_set_hidden(layer->date_alarm_layer, true);
+	layer_set_hidden(text_layer_get_layer(layer->step_label), true);
+	layer_set_hidden(text_layer_get_layer(layer->step_k_label), true);
+#if defined(DEMO_SCENARIO)
+	s_demo_now = now;
+#endif
+	layer_mark_dirty(layer->info_layer);
+#endif
 }
 
 void time_layer_set_steps(TimeLayer *layer, int steps) {
@@ -851,6 +1134,19 @@ void time_layer_set_steps(TimeLayer *layer, int steps) {
 		return;
 	if (steps < 0)
 		steps = 0;
+#if defined(TL_INFO_LINES)
+	/* 4.1.0: drawn under the clock (450, 1.1k, 12k); redraw only on change
+	 * of what is shown. */
+	{
+		char a[12], b[12];
+		outlook_steps(a, sizeof(a), layer->steps_raw);
+		outlook_steps(b, sizeof(b), steps);
+		layer->steps_raw = steps;
+		if (strcmp(a, b) != 0)
+			layer_mark_dirty(layer->info_layer);
+		return;
+	}
+#endif
 	int thousands = steps / 1000;
 	bool show = settings_get()->show_step_count && thousands >= 1;
 	/* 2.8.5: health events fire often; only touch the layers (and so redraw
@@ -873,4 +1169,31 @@ void time_layer_set_steps(TimeLayer *layer, int steps) {
 	prv_layout_step_label(layer);
 	layer_set_hidden(text_layer_get_layer(layer->step_label), !show);
 	layer_set_hidden(text_layer_get_layer(layer->step_k_label), !show);
+}
+
+void time_layer_set_outlook(TimeLayer *layer, const WeatherOutlook *outlook) {
+	if (!layer)
+		return;
+	layer->outlook_ok = outlook && outlook->type != OUTLOOK_NONE;
+	if (outlook)
+		layer->outlook = *outlook;
+	if (layer->info_layer)
+		layer_mark_dirty(layer->info_layer);
+}
+
+void time_layer_set_next_event(TimeLayer *layer, time_t start, GColor color) {
+	if (!layer)
+		return;
+	layer->next_event = start;
+	layer->next_event_col = color;
+	if (layer->info_layer)
+		layer_mark_dirty(layer->info_layer);
+}
+
+void time_layer_set_sleep(TimeLayer *layer, int seconds) {
+	if (!layer || layer->sleep_sec == seconds)
+		return;
+	layer->sleep_sec = seconds;
+	if (layer->info_layer)
+		layer_mark_dirty(layer->info_layer);
 }

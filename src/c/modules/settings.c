@@ -55,6 +55,9 @@ static const Settings s_defaults = {
     .leading_zero = LEADING_ZERO_AUTO,
     .phone_alarm_off = 0,
     .feels_like_off = 0, /* 4.0.0: line shown */
+    .theme_auto = 0,
+    .hours_off = 0,  /* 4.1.0: hour labels shown */
+    .sleep_off = 0,  /* 4.1.0: sleep shown */
 };
 
 /* 2.9.3: event_hide is appended right where the 2.9.2 struct ended (no tail
@@ -120,7 +123,13 @@ void settings_init(void) {
 	if (s_settings.feels_like_off > 1) /* 4.0.0: junk → line shown */
 		s_settings.feels_like_off = 0;
 	s_settings.timeline_battery = settings_battery_mode((int)s_settings.timeline_battery);
-	if (s_settings.rain_height > RAIN_HEIGHT_AMOUNT_LINE)
+	if (s_settings.theme_auto > 1)
+		s_settings.theme_auto = 0;
+	if (s_settings.hours_off > 1)
+		s_settings.hours_off = 0;
+	if (s_settings.sleep_off > 1)
+		s_settings.sleep_off = 0;
+	if (s_settings.rain_height > RAIN_HEIGHT_AMOUNT_COLOR)
 		s_settings.rain_height = RAIN_HEIGHT_PROBABILITY;
 }
 
@@ -325,7 +334,11 @@ void settings_apply_from_message(DictionaryIterator *iter) {
 
 	t = dict_find(iter, KEY_SETTING_LIGHT_THEME);
 	if (t) {
-		s_settings.light_theme = (settings_tuple_int(t) != 0);
+		int v = settings_tuple_int(t);
+		/* 4.1.0: 2 = Auto; light_theme then follows the sun (main.c). */
+		s_settings.theme_auto = (v == THEME_VALUE_AUTO) ? 1 : 0;
+		if (v != THEME_VALUE_AUTO)
+			s_settings.light_theme = (v != 0);
 	}
 
 	t = dict_find(iter, KEY_SETTING_SHOW_BT_ALERT);
@@ -458,7 +471,8 @@ void settings_apply_from_message(DictionaryIterator *iter) {
 	t = dict_find(iter, KEY_SETTING_RAIN_HEIGHT);
 	if (t) {
 		int v = settings_tuple_int(t);
-		s_settings.rain_height = (v == RAIN_HEIGHT_AMOUNT || v == RAIN_HEIGHT_AMOUNT_LINE) ? (uint8_t)v : RAIN_HEIGHT_PROBABILITY;
+		s_settings.rain_height = (v == RAIN_HEIGHT_AMOUNT || v == RAIN_HEIGHT_AMOUNT_LINE || v == RAIN_HEIGHT_AMOUNT_COLOR)
+		                             ? (uint8_t)v : RAIN_HEIGHT_PROBABILITY;
 	}
 
 	t = dict_find(iter, KEY_SETTING_LEADING_ZERO); /* 3.0.3 */
@@ -474,6 +488,14 @@ void settings_apply_from_message(DictionaryIterator *iter) {
 	t = dict_find(iter, KEY_SETTING_FEELS_LIKE); /* 4.0.0 */
 	if (t)
 		s_settings.feels_like_off = settings_tuple_int(t) == 0 ? 1 : 0;
+
+	t = dict_find(iter, KEY_SETTING_SHOW_HOURS); /* 4.1.0 */
+	if (t)
+		s_settings.hours_off = settings_tuple_int(t) == 0 ? 1 : 0;
+
+	t = dict_find(iter, KEY_SETTING_SHOW_SLEEP); /* 4.1.0 */
+	if (t)
+		s_settings.sleep_off = settings_tuple_int(t) == 0 ? 1 : 0;
 
 	t = dict_find(iter, KEY_SETTING_CLOUD_THICK);
 	if (t)

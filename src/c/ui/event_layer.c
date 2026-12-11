@@ -24,6 +24,8 @@ struct EventLayer {
 	uint8_t fog[MAX_GRAPH_HOURS]; // 1 = fog hour (2.8.1: fog is an event)
 	uint8_t wind[MAX_GRAPH_HOURS]; // 1 = gusts over the threshold (2.9.3)
 	uint8_t storm[MAX_GRAPH_HOURS]; // 1 = strong thunderstorm hour (2.9.4)
+	uint8_t bft[MAX_GRAPH_HOURS]; // 4.1.0: sustained wind, Beaufort (0 = no data)
+	GFont num_font; // 4.1.0: Beaufort number on wind spans
 	uint8_t hours_remaining;
 };
 
@@ -44,6 +46,7 @@ typedef struct {
 	EventKind kind;
 	GColor color;
 	const char *icon;
+	uint8_t bft; /* 4.1.0: highest Beaufort in a wind span */
 } EventSpan;
 
 // Returns the icon string and its display color for notable WMO codes.
@@ -147,6 +150,7 @@ static int prv_find_spans(const uint8_t hourly_code[MAX_GRAPH_HOURS],
 		spans[span_count].kind = kind;
 		spans[span_count].color = color;
 		spans[span_count].icon = icon;
+		spans[span_count].bft = 0;
 		span_count++;
 	}
 
@@ -167,14 +171,26 @@ static int prv_find_spans(const uint8_t hourly_code[MAX_GRAPH_HOURS],
 /* Fog glyph: two stacked sine waves, 11 px wide (2.9.2: was three rows).
  * The rows sit at -2/+2 around the old middle row, so the icon keeps the
  * 2.8.3 centre and stays inside its old 11 x 9 footprint (7 px tall). */
+#if defined(PBL_PLATFORM_EMERY)
+/* 4.1.0: bigger fog glyph on emery, 15 x 9, 2 px strokes. */
+#define FOG_BIG 1
+#define FOG_W 15
+#define FOG_CY_OFS 0
+static const int8_t s_fog_row_dy[2] = {-3, 3};
+#else
 #define FOG_W 11
 #define FOG_CY_OFS 1
 static const int8_t s_fog_row_dy[2] = {-2, 2};
+#endif
 static GColor prv_fog_second(void);
 static void prv_draw_pixel2(GContext *ctx, GPoint p, GColor c, GColor c2);
 static void prv_draw_fog_icon(GContext *ctx, int cx, int cy, GColor col, int32_t angle) {
 	GColor col2 = prv_fog_second();
+#if defined(FOG_BIG)
+	static const int8_t wave[FOG_W] = {0, -1, -2, -2, -1, 0, 1, 2, 2, 1, 0, -1, -2, -2, -1};
+#else
 	static const int8_t wave[FOG_W] = {0, -1, -1, 0, 1, 1, 0, -1, -1, 0, 1};
+#endif
 	cy += FOG_CY_OFS;
 	graphics_context_set_stroke_color(ctx, col);
 	if (angle != 0) {
@@ -196,6 +212,9 @@ static void prv_draw_fog_icon(GContext *ctx, int cx, int cy, GColor col, int32_t
 		int y = cy + s_fog_row_dy[r];
 		for (int k = 0; k < FOG_W; k++) {
 			prv_draw_pixel2(ctx, GPoint(cx - FOG_W / 2 + k, y + wave[k]), col, col2);
+#if defined(FOG_BIG)
+			prv_draw_pixel2(ctx, GPoint(cx - FOG_W / 2 + k, y + wave[k] + 1), col, col2);
+#endif
 			if (k < FOG_W - 1 && wave[k + 1] != wave[k])
 				prv_draw_pixel2(ctx, GPoint(cx - FOG_W / 2 + k, y + wave[k + 1]), col, col2);
 		}
@@ -277,12 +296,17 @@ static GColor prv_span_color(const EventSpan *span) {
 		return GColorDarkGray;
 	/* 3.1.2: wind is green (was violet), apart from thunder tan, snow blue,
 	 * tornado orange and the blue/teal rain colours. */
-	if (span->kind == EVENT_KIND_WIND)
-		return light ? GColorIslamicGreen : GColorScreaminGreen;
+	/* 4.1.0: wind yellow, Melon above 7 Bft (no dark reds on the dark
+	 * theme); light theme WindsorTan / Red. */
+	if (span->kind == EVENT_KIND_WIND) {
+		if (span->bft > 7)
+			return light ? GColorRed : GColorMelon;
+		return light ? GColorWindsorTan : GColorYellow;
+	}
 	if (span->kind == EVENT_KIND_STORM)
-		return light ? GColorWindsorTan : GColorYellow; /* dark amber */
+		return light ? GColorChromeYellow : GColorYellow;
 	if (span->kind == EVENT_KIND_SNOW)
-		return light ? GColorCobaltBlue : GColorCyan;
+		return light ? GColorBlack : GColorWhite;
 	return span->color;
 #else
 	(void)span;
@@ -332,6 +356,15 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
 	EventSpan spans[MAX_GRAPH_HOURS];
 	int span_count =
 	    prv_find_spans(el->hourly_code, el->fog, el->wind, el->storm, el->hours_remaining, spans);
+	for (int s = 0; s < span_count; s++) {
+		if (spans[s].kind != EVENT_KIND_WIND)
+			continue;
+		for (int h = spans[s].start_hour; h <= spans[s].end_hour && h < MAX_GRAPH_HOURS; h++)
+			if (el->bft[h] > spans[s].bft)
+				spans[s].bft = el->bft[h];
+	}
+	GColor bg = settings_get()->light_theme ? GColorWhite : GColorBlack;
+	(void)bg;
 
 	// Draw each span in reverse order so earlier spans are on top of later ones
 	// in case of overlap.
@@ -366,6 +399,49 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
 		bool draw_range = (mode == WEATHER_EVENT_RANGE_ICON);
 
 		GColor c2 = span->kind == EVENT_KIND_FOG ? prv_fog_second() : icon_color;
+#if defined(PBL_PLATFORM_EMERY)
+		/* 4.1.0: full range line with 7 px ticks; the icon (and for wind
+		 * the Beaufort number) sits on a knocked-out patch. */
+		if (span->kind == EVENT_KIND_WIND || span->kind == EVENT_KIND_FOG ||
+		    span->kind == EVENT_KIND_SNOW) {
+			GColor tc = span->kind == EVENT_KIND_FOG ? GColorLightGray : icon_color;
+			if (span->kind == EVENT_KIND_FOG && settings_get()->light_theme)
+				tc = GColorDarkGray;
+			if (draw_range) {
+				prv_line2(ctx, GPoint(x_start, center_y), GPoint(x_end, center_y), icon_color, c2);
+				prv_line2(ctx, GPoint(x_start, center_y - 3), GPoint(x_start, center_y + 3), tc, tc);
+				prv_line2(ctx, GPoint(x_end, center_y - 3), GPoint(x_end, center_y + 3), tc, tc);
+			}
+			graphics_context_set_fill_color(ctx, bg);
+			if (span->kind == EVENT_KIND_WIND) {
+				char num[4] = "";
+				int nw = 0;
+				if (span->bft > 0) {
+					snprintf(num, sizeof(num), "%d", span->bft);
+					nw = graphics_text_layout_get_content_size(num, el->num_font,
+					         GRect(0, 0, 40, 30), GTextOverflowModeFill,
+					         GTextAlignmentLeft).w;
+				}
+				int gw = WIND_W + (nw ? 3 + nw : 0);
+				int gx = icon_x - gw / 2;
+				graphics_fill_rect(ctx, GRect(gx - 3, center_y - 6, gw + 6, 13), 0, GCornerNone);
+				prv_draw_wind_icon(ctx, gx - WIND_OX, center_y - EVENT_ICON_LIFT, icon_color, 0);
+				if (nw) {
+					graphics_context_set_text_color(ctx, icon_color);
+					graphics_draw_text(ctx, num, el->num_font,
+					                   GRect(gx + WIND_W + 3, center_y - 13, nw + 2, 22),
+					                   GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+				}
+			} else if (span->kind == EVENT_KIND_FOG) {
+				graphics_fill_rect(ctx, GRect(icon_x - 8, center_y - 6, 17, 13), 0, GCornerNone);
+				prv_draw_fog_icon(ctx, icon_x, center_y - 1, icon_color, 0);
+			} else {
+				graphics_fill_rect(ctx, GRect(icon_x - 8, center_y - 6, 17, 13), 0, GCornerNone);
+				prv_draw_span_icon(ctx, el, span, icon_x, center_y - EVENT_ICON_LIFT, 0);
+			}
+			continue;
+		}
+#endif
 		if (draw_range && x_start < icon_x - icon_gap) {
 			prv_line2(ctx, GPoint(x_start, center_y), GPoint(icon_x - icon_gap, center_y), icon_color, c2);
 			prv_line2(ctx, GPoint(x_start, center_y - 2), GPoint(x_start, center_y + 2), icon_color, c2);
@@ -456,6 +532,8 @@ EventLayer *event_layer_create(GRect frame) {
 	memset(el->fog, 0, sizeof(el->fog));
 	memset(el->wind, 0, sizeof(el->wind));
 	memset(el->storm, 0, sizeof(el->storm));
+	memset(el->bft, 0, sizeof(el->bft));
+	el->num_font = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
 	el->hours_remaining = GRAPH_HOURS;
 	el->icon_font = fonts_load_custom_font(
 	    resource_get_handle(RESOURCE_ID_CARBON_ICONS_12));
@@ -499,5 +577,16 @@ void event_layer_set_data(EventLayer *layer, const uint8_t *hourly_code,
 	else
 		memset(layer->storm, 0, sizeof(layer->storm));
 	layer->hours_remaining = hours_remaining;
+	layer_mark_dirty(layer->layer);
+}
+
+/* 4.1.0: per-hour sustained wind in Beaufort, index 0 = graph start. */
+void event_layer_set_bft(EventLayer *layer, const uint8_t *bft) {
+	if (!layer)
+		return;
+	if (bft)
+		memcpy(layer->bft, bft, sizeof(layer->bft));
+	else
+		memset(layer->bft, 0, sizeof(layer->bft));
 	layer_mark_dirty(layer->layer);
 }

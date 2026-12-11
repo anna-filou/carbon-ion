@@ -27,7 +27,7 @@
 #include "modules/phone_alarm.h"
 /* Weather header {version, size, fetch_time}: fetch_time lives there so the
  * data blocks are only rewritten when the forecast itself changes. */
-#define WEATHER_PERSIST_VERSION 7 /* 3: + fog_bits, wx_flags (2.8.0); 4: + wind_bits (2.9.3); 5: + storm_bits (2.9.4); 6: + precip_mm (2.9.6); 7: + thick_bits (3.0.0) */
+#define WEATHER_PERSIST_VERSION 8 /* 3: + fog_bits, wx_flags (2.8.0); 4: + wind_bits (2.9.3); 5: + storm_bits (2.9.4); 6: + precip_mm (2.9.6); 7: + thick_bits (3.0.0); 8: + wind_bft, outlook (4.1.0) */
 /* Oldest layout that is a prefix of the current one (fields only appended):
  * such data is kept and the newer fields start zeroed (3.0.0). */
 #define WEATHER_PERSIST_MIN_PREFIX 5
@@ -154,15 +154,90 @@ static void prv_request_weather(void);
 	static void prv_push_weather_to_layers(struct tm *now);
 static void prv_relayout_graph_stack(void);
 static void prv_update_steps(void);
+static void prv_update_sleep(void);
 static void prv_apply_timeline_events(DictionaryIterator *iter);
 
 #if defined(PBL_HEALTH)
 static void prv_health_event_handler(HealthEventType event, void *context) {
 	if (event == HealthEventMovementUpdate) {
 		prv_update_steps();
+	} else if (event == HealthEventSleepUpdate || event == HealthEventSignificantUpdate) {
+		prv_update_sleep();
 	}
 }
 #endif
+
+/* 4.1.0: Auto theme: light from sunrise to sunset, dark without weather.
+ * Every layer reads light_theme at draw time; the time layer copies it in
+ * time_layer_update, so that runs again on a change. */
+static void prv_apply_auto_theme(struct tm *now) {
+	Settings *st = settings_get();
+	if (!st->theme_auto || !now)
+		return;
+	bool light = false;
+	if (s_weather.is_valid) {
+		int m = now->tm_hour * 60 + now->tm_min;
+		int rise = (int)s_weather.sunrise_hour * 60 + s_weather.sunrise_minute;
+		int set = (int)s_weather.sunset_hour * 60 + s_weather.sunset_minute;
+		light = rise < set ? (m >= rise && m < set) : false;
+	}
+	if (light == st->light_theme)
+		return;
+	st->light_theme = light;
+	if (!s_main_window)
+		return;
+	window_set_background_color(s_main_window, light ? GColorWhite : GColorBlack);
+	if (s_time_layer)
+		time_layer_update(s_time_layer, now, st);
+	layer_mark_dirty(window_get_root_layer(s_main_window));
+}
+
+/* 4.1.0: next calendar event (within 12 h) for the line above the clock. */
+static void prv_update_next_event(void) {
+	if (!s_time_layer || !s_daylight_layer)
+		return;
+	time_t start = 0;
+	uint8_t col = 0;
+#if defined(DEMO_SCENARIO)
+	struct tm dtm;
+	demo_get_tm(&dtm);
+	time_layer_set_next_event(s_time_layer, mktime(&dtm) + 3 * 3600,
+	                          daylight_event_color(0, settings_get()->light_theme));
+	return;
+#endif
+	if (daylight_layer_next_event(s_daylight_layer, time(NULL), 12L * 3600, &start, &col))
+		time_layer_set_next_event(s_time_layer, start,
+		                          daylight_event_color(col, settings_get()->light_theme));
+	else
+		time_layer_set_next_event(s_time_layer, 0, GColorClear);
+}
+
+/* 4.1.0: sleep for the line below the clock. Before noon: since 18:00
+ * yesterday. After noon: today's naps from 12:00 if at least 1 h, else last
+ * night (18:00 yesterday to 12:00). */
+static void prv_update_sleep(void) {
+	if (!s_time_layer)
+		return;
+#if defined(DEMO_SCENARIO)
+	time_layer_set_sleep(s_time_layer, 9 * 3600 + 33 * 60);
+#elif defined(PBL_HEALTH)
+	time_t now = time(NULL);
+	time_t today = time_start_of_today();
+	time_t eve = today - 6 * 3600; /* 18:00 yesterday */
+	time_t noon = today + 12 * 3600;
+	int sec;
+	if (now < noon) {
+		sec = (int)health_service_sum(HealthMetricSleepSeconds, eve, now);
+	} else {
+		sec = (int)health_service_sum(HealthMetricSleepSeconds, noon, now);
+		if (sec < 3600)
+			sec = (int)health_service_sum(HealthMetricSleepSeconds, eve, noon);
+	}
+	time_layer_set_sleep(s_time_layer, sec);
+#else
+	time_layer_set_sleep(s_time_layer, 0);
+#endif
+}
 
 /**
  * Ticks every minute; advances graph layers and requests fresh weather each
@@ -177,8 +252,12 @@ static void prv_tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 	(void)tick_time;
 	(void)units_changed;
 #else
+	prv_apply_auto_theme(tick_time);
 	time_layer_update(s_time_layer, tick_time, settings_get());
 	prv_update_steps();
+	prv_update_next_event();
+	if (tick_time->tm_min % 10 == 0)
+		prv_update_sleep();
 	bool bt_conn = connection_service_peek_pebble_app_connection();
 	bool quiet = quiet_time_is_active();
 	time_layer_set_status(s_time_layer, bt_conn, quiet);
@@ -239,6 +318,7 @@ typedef struct {
 	uint8_t fog[MAX_GRAPH_HOURS + 1];
 	uint8_t wind[MAX_GRAPH_HOURS + 1];
 	uint8_t storm[MAX_GRAPH_HOURS + 1];
+	uint8_t bft[MAX_GRAPH_HOURS + 1];
 } WxViews;
 
 static void prv_bit_view(uint8_t *dst, const uint8_t *bits, int start_idx, int copy_len) {
@@ -262,6 +342,7 @@ static WxViews *prv_fill_views(int start_idx, int copy_len) {
 	memcpy(v.code, &s_weather.hourly_weather_code[start_idx], copy_len);
 	memcpy(v.shortwave, &s_weather.shortwave_radiation[start_idx], copy_len);
 	memcpy(v.mm, &s_weather.precip_mm[start_idx], copy_len);
+	memcpy(v.bft, &s_weather.wind_bft[start_idx], copy_len);
 	for (int i = 0; i < copy_len; i++)
 		v.thick[i] = cloud_thick_unpack(s_weather.thick_bits, start_idx + i);
 	prv_bit_view(v.fog, s_weather.fog_bits, start_idx, copy_len);
@@ -311,6 +392,7 @@ static void prv_push_weather_to_layers(struct tm *now) {
 		temp_layer_set_expired(s_temp_layer, false);
 		time_layer_set_condition(s_time_layer,
 		                         WEATHER_CONDITION_UNKNOWN, true);
+		time_layer_set_outlook(s_time_layer, NULL);
 		layer_mark_dirty(window_get_root_layer(s_main_window));
 		return;
 	}
@@ -407,6 +489,8 @@ static void prv_push_weather_to_layers(struct tm *now) {
 	                    lo, v->temp, v->appar, current_hour,
 	                    hours_remaining);
 	time_layer_set_city(s_time_layer, s_weather.city_name);
+	time_layer_set_outlook(s_time_layer, expired ? NULL : &s_weather.outlook);
+	event_layer_set_bft(s_event_layer, v->bft);
 }
 
 /**
@@ -489,6 +573,10 @@ static void prv_weather_restore(void) {
 		return; /* missing or partial (pre-2.7.6 sizes differ only if layout changed) */
 	s_weather_scratch.city_name[sizeof(s_weather_scratch.city_name) - 1] = '\0';
 	/* Fields newer than the stored layout may sit in its tail padding: clear them. */
+	if (have_hdr && hdr.version < 8) {
+		memset(s_weather_scratch.wind_bft, 0, sizeof(s_weather_scratch.wind_bft));
+		memset(&s_weather_scratch.outlook, 0, sizeof(s_weather_scratch.outlook));
+	}
 	if (have_hdr && hdr.version < 7)
 		memset(s_weather_scratch.thick_bits, 0, sizeof(s_weather_scratch.thick_bits));
 	if (have_hdr && hdr.version < 6) {
@@ -786,6 +874,23 @@ static void prv_inbox_bits(DictionaryIterator *iter, uint32_t key, uint8_t *dst,
 		memcpy(dst, t->value->data, t->length < size ? t->length : size);
 }
 
+/* 4.1.0: line above the clock; wire = type, kind, bft, days, start LE, end LE. */
+static void prv_inbox_outlook(DictionaryIterator *iter, WeatherOutlook *o) {
+	Tuple *t = dict_find(iter, MESSAGE_KEY_WEATHER_OUTLOOK);
+	memset(o, 0, sizeof(*o));
+	if (!t || t->type != TUPLE_BYTE_ARRAY || t->length < WEATHER_OUTLOOK_BYTES)
+		return;
+	const uint8_t *b = t->value->data;
+	o->type = b[0];
+	o->kind = b[1];
+	o->bft = b[2];
+	o->days = b[3];
+	o->start = prv_read_uint32_le(b, 4, t->length);
+	o->end = prv_read_uint32_le(b, 8, t->length);
+	if (o->type > OUTLOOK_DRY)
+		o->type = OUTLOOK_NONE;
+}
+
 /* A weather message arrived: fill the rest of s_weather and persist it. */
 static void prv_inbox_commit_weather(DictionaryIterator *iter, Tuple *ft, const WxGot *g) {
 	Tuple *t;
@@ -813,6 +918,8 @@ static void prv_inbox_commit_weather(DictionaryIterator *iter, Tuple *ft, const 
 	prv_inbox_bits(iter, MESSAGE_KEY_WEATHER_WIND, s_weather.wind_bits, sizeof(s_weather.wind_bits)); /* 2.9.3 */
 	prv_inbox_bits(iter, MESSAGE_KEY_WEATHER_STORM, s_weather.storm_bits, sizeof(s_weather.storm_bits)); /* 2.9.4 */
 	prv_inbox_bits(iter, MESSAGE_KEY_WEATHER_CLOUD_THICK, s_weather.thick_bits, sizeof(s_weather.thick_bits)); /* 3.0.0 */
+	prv_inbox_bits(iter, MESSAGE_KEY_WEATHER_WIND_BFT, s_weather.wind_bft, sizeof(s_weather.wind_bft)); /* 4.1.0 */
+	prv_inbox_outlook(iter, &s_weather.outlook);
 	t = dict_find(iter, MESSAGE_KEY_WEATHER_FLAGS);
 	s_weather.wx_flags = t ? (uint8_t)settings_tuple_int(t) : 0;
 	s_last_answered_seq = s_last_sent_request_seq;
@@ -859,9 +966,11 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
 	time_t now_s = time(NULL);
 	struct tm *now_stm = localtime(&now_s);
 	if (now_stm) {
+		prv_apply_auto_theme(now_stm);
 		time_layer_update(s_time_layer, now_stm, settings_get());
 		prv_update_steps();
 		prv_push_weather_to_layers(now_stm);
+		prv_update_next_event();
 	}
 }
 
@@ -1184,6 +1293,8 @@ static void prv_window_load(Window *window) {
 		}
 	}
 #endif
+	prv_update_next_event();
+	prv_update_sleep();
 }
 
 static void prv_window_unload(Window *window) {
@@ -1225,6 +1336,10 @@ static void init(void) {
 #else
 	prv_weather_restore();
 #endif
+	{
+		time_t t0 = time(NULL);
+		prv_apply_auto_theme(localtime(&t0));
+	}
 
 	s_main_window = window_create();
 	window_set_background_color(s_main_window,

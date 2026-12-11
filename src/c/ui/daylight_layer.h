@@ -50,3 +50,8 @@ void daylight_layer_draw_marks_mapped(DaylightLayer *layer, GContext *ctx);
 #endif
 void daylight_layer_set_events(DaylightLayer *layer, const TimelineEvent *events,
                                uint8_t count);
+/* 4.1.0: a calendar colour id as drawn on the track, and the next event
+ * starting within `ahead` seconds of now (false = none). */
+GColor daylight_event_color(uint8_t id, bool is_light);
+bool daylight_layer_next_event(DaylightLayer *layer, time_t now, long ahead, time_t *start,
+                               uint8_t *color);

@@ -37,6 +37,35 @@ typedef enum {
 	WEATHER_CONDITION_UNKNOWN,
 } WeatherCondition;
 
+/* 4.1.0: what the line above the clock says, worked out on the phone from up
+ * to 7 days of forecast; the watch words it relative to the current time. */
+typedef enum {
+	OUTLOOK_NONE = 0,
+	OUTLOOK_PRECIP_NOW = 1,  /* "Rain for 4h" / "Snow until tomorrow" (until end) */
+	OUTLOOK_PRECIP_NEXT = 2, /* "Drizzle in 4h" / "Rain tomorrow" (from start) */
+	OUTLOOK_WIND = 3,        /* "8 Bft tomorrow" (no precipitation for 7 days) */
+	OUTLOOK_DRY = 4,         /* "Dry for 7d" (days = days checked) */
+} OutlookType;
+
+typedef enum {
+	OUTLOOK_KIND_DRIZZLE = 0,
+	OUTLOOK_KIND_RAIN = 1,
+	OUTLOOK_KIND_SNOW = 2,
+	OUTLOOK_KIND_SLEET = 3,
+	OUTLOOK_KIND_HAIL = 4,
+	OUTLOOK_KIND_STORM = 5,
+} OutlookKind;
+
+typedef struct {
+	uint8_t type; /* OutlookType */
+	uint8_t kind; /* OutlookKind (precipitation types) */
+	uint8_t bft;  /* wind: strongest Beaufort of the episode */
+	uint8_t days; /* dry: days checked */
+	uint32_t start; /* unix s: episode start */
+	uint32_t end;   /* unix s: episode end (exclusive) */
+} WeatherOutlook;
+#define WEATHER_OUTLOOK_BYTES 12 /* wire format: type, kind, bft, days, start LE, end LE */
+
 typedef struct {
 	int16_t current_temp;
 	int16_t high_temp;
@@ -66,6 +95,8 @@ typedef struct {
 	uint8_t storm_bits[(WEATHER_HOURLY_COUNT + 7) / 8]; /* 2.9.4: bit i = strong thunderstorm */
 	uint8_t precip_mm[WEATHER_HOURLY_COUNT]; /* 2.9.6: mm/h in 0.1 steps, capped 255 */
 	uint8_t thick_bits[WEATHER_HOURLY_COUNT / 4]; /* 3.0.0: 2 bits/hour cloud thickness (0 none, 1 light, 2 normal, 3 thick) */
+	uint8_t wind_bft[WEATHER_HOURLY_COUNT]; /* 4.1.0: sustained wind per hour, Beaufort 0-12 */
+	WeatherOutlook outlook;                 /* 4.1.0: line above the clock (7 days ahead) */
 } WeatherData;
 
 #define WX_FLAG_NO_CLOUD_LAYERS 0x01 /* provider has no low/mid/high cloud cover */

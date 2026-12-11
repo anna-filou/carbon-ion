@@ -215,6 +215,49 @@ void demo_data_load(WeatherData *weather, Settings *settings) {
 		weather->cloud_cover_high[i] = weather->cloud_cover_high[i % 36];
 		weather->hourly_weather_code[i] = s->hourly_code[i % 36];
 	}
+	/* 4.1.0: amounts from the chance (demo only), a windy afternoon and the
+	 * outlook line derived from the codes like the phone would. */
+	for (int i = 0; i < WEATHER_HOURLY_COUNT; i++) {
+		uint8_t c = weather->hourly_weather_code[i];
+		uint8_t p = weather->precip_prob[i];
+		weather->precip_mm[i] = c >= 51 ? (uint8_t)(p / 2 + (c >= 63 ? 20 : 2)) : 0;
+		int k = i - WEATHER_PAST_HOURS;
+		weather->wind_bft[i] = (k >= 2 && k <= 9) ? (DEMO_SCENARIO == 2 ? 8 : 6) : 3;
+		weather->wind_bits[i >> 3] = (uint8_t)(weather->wind_bits[i >> 3] |
+		    ((weather->wind_bft[i] >= 6 ? 1 : 0) << (i & 7)));
+	}
+	weather->wx_flags |= WX_FLAG_HAS_MM;
+	{
+		struct tm dtm;
+		demo_get_tm(&dtm);
+		time_t top = mktime(&dtm); /* frozen demo clock, on the hour */
+		WeatherOutlook *o = &weather->outlook;
+		memset(o, 0, sizeof(*o));
+		o->type = OUTLOOK_DRY;
+		o->days = 7;
+		for (int i = WEATHER_PAST_HOURS; i < (int)s->valid_hours; i++) {
+			uint8_t c = weather->hourly_weather_code[i];
+			if (c < 51)
+				continue;
+			int j = i;
+			uint8_t kind = OUTLOOK_KIND_DRIZZLE;
+			while (j < (int)s->valid_hours && weather->hourly_weather_code[j] >= 51) {
+				uint8_t cj = weather->hourly_weather_code[j];
+				uint8_t kj = cj >= 95 ? OUTLOOK_KIND_STORM
+				           : (cj >= 71 && cj <= 77) || cj == 85 || cj == 86 ? OUTLOOK_KIND_SNOW
+				           : cj >= 61 ? OUTLOOK_KIND_RAIN : OUTLOOK_KIND_DRIZZLE;
+				if (kj > kind)
+					kind = kj;
+				j++;
+			}
+			o->type = i == WEATHER_PAST_HOURS ? OUTLOOK_PRECIP_NOW : OUTLOOK_PRECIP_NEXT;
+			o->kind = kind;
+			o->days = 0;
+			o->start = (uint32_t)(top + (i - WEATHER_PAST_HOURS) * 3600);
+			o->end = (uint32_t)(top + (j - WEATHER_PAST_HOURS) * 3600);
+			break;
+		}
+	}
 	strncpy(weather->city_name, s->city_name, WEATHER_CITY_MAX_LEN - 1);
 	weather->city_name[WEATHER_CITY_MAX_LEN - 1] = '\0';
 	weather->is_valid = true;
