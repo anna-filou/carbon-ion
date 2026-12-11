@@ -45,23 +45,6 @@ module.exports = function () {
 	}
 
 	/**
-	 * Controls visibility of location name override.
-	 */
-	function applyGeocodeVisibility() {
-		var geocodeEnabledItem = clayConfig.getItemByMessageKey('SETTING_GEOCODE_ENABLED');
-		var locationOverrideItem = clayConfig.getItemByMessageKey('SETTING_LOCATION_OVERRIDE');
-		if (!geocodeEnabledItem || !locationOverrideItem) return;
-
-		var geocodeEnabled = normalizeBool(geocodeEnabledItem.get());
-		if (geocodeEnabled) {
-			locationOverrideItem.hide();
-			return;
-		}
-
-		locationOverrideItem.show();
-	}
-
-	/**
 	 * Controls visibility of developer-oriented advanced options.
 	 */
 	function applyAdvancedVisibility() {
@@ -286,15 +269,14 @@ module.exports = function () {
 	var BTN_STYLE = 'margin-top:0.5rem;background:#ff4700;color:#fff;border:none;border-radius:0.25rem;' +
 		'padding:0.4rem 0.9rem;font-size:0.9rem';
 	function setupBackup() {
-		var exp = clayConfig.getItemById('backup_export');
-		var imp = clayConfig.getItemById('backup_import');
-		if (!exp || !imp || typeof document === 'undefined' || !clayConfig.getAllItems) return;
-		exp.set('Export: copy this text and keep it somewhere (e.g. a note). API keys are not included.' +
+		var box = clayConfig.getItemById('backup');
+		if (!box || typeof document === 'undefined' || !clayConfig.getAllItems) return;
+		box.set('<p>Export: copy this text and keep it somewhere (e.g. a note). API keys are not included.' +
 			'<textarea id="bk_out" readonly style="' + TA_STYLE + '"></textarea>' +
-			'<button type="button" id="bk_copy" style="' + BTN_STYLE + '">Copy</button> <small id="bk_copied"></small>');
-		imp.set('Import: paste a copied settings text, tap Apply, then Save.' +
+			'<button type="button" id="bk_copy" style="' + BTN_STYLE + '">Copy</button> <small id="bk_copied"></small></p>' +
+			'<p>Import: paste a copied settings text, tap Apply, then Save.' +
 			'<textarea id="bk_in" style="' + TA_STYLE + '" placeholder="{&quot;app&quot;:&quot;carbon-weather&quot;, ...}"></textarea>' +
-			'<button type="button" id="bk_apply" style="' + BTN_STYLE + '">Apply</button> <small id="bk_status"></small>');
+			'<button type="button" id="bk_apply" style="' + BTN_STYLE + '">Apply</button> <small id="bk_status"></small></p>');
 		var out = document.getElementById('bk_out');
 		function refresh() { if (out) out.value = exportText(); }
 		refresh();
@@ -361,13 +343,9 @@ module.exports = function () {
 		var flickActItem = clayConfig.getItemByMessageKey('SETTING_FLICK_ACTION');
 		if (flickActItem) flickActItem.on('change', applyFlickVisibility);
 
-		var geocodeEnabledItem = clayConfig.getItemByMessageKey('SETTING_GEOCODE_ENABLED');
 		var useStaticItem = clayConfig.getItemByMessageKey('SETTING_USE_STATIC_LOCATION');
 		var showAdvancedItem = clayConfig.getItemByMessageKey('SETTING_SHOW_ADVANCED_OPTIONS');
-		if (!geocodeEnabledItem || !useStaticItem || !showAdvancedItem) return;
-
-		applyGeocodeVisibility();
-		geocodeEnabledItem.on('change', applyGeocodeVisibility);
+		if (!useStaticItem || !showAdvancedItem) return;
 
 		applyStaticLocationVisibility();
 		useStaticItem.on('change', applyStaticLocationVisibility);

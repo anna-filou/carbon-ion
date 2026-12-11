@@ -54,7 +54,8 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - The Android companion app is gone, and with it the phone alarm on the date line and the "exchange messages with the companion app" permission.
 - Refresh every 2 or 3 hours, besides 15, 30 and 60 min.
 - Wrist flick "Cycle range": tick which ranges the flick steps through (the Range setting is always included; fewer than 2 ticked = all).
-- Backup section in the settings: copy all settings as text (API keys left out) and paste them back later (Apply, then Save).
+- Backup panel in the settings (collapsed, above Save): copy all settings as text (API keys left out) and paste them back later (Apply, then Save).
+- No more city name lookup (BigDataCloud): neither face shows the city. The "Detect city name" and "City text" settings and the api.bigdatacloud.net permission are gone.
 - The 7-day outlook uses Open-Meteo daily data when the chosen provider has no daily forecast.
 - Every provider now sends sustained wind.
 
@@ -64,5 +65,5 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - WEATHER_OUTLOOK is 12 bytes: type, kind, bft, days, start (u32 LE), end (u32 LE). Type 5 (temperature change): kind = tomorrow's high as int8 in the user's unit, days = 1 for °F.
 - Weather persist version 8.
 - AppMessage keys PHONE_ALARM_TIME (10095) and SETTING_PHONE_ALARM (10096) removed; the settings field and storage key stay reserved.
-- Manifest permissions: Location, Calendar, Internet (weather provider domains).
+- Manifest permissions: Location, Calendar, Internet (weather provider domains only).
 - Demo scenarios now mark only their 36 filled hours as valid, which removes the spike at the right edge of the chart. `DEMO_DARK=1` builds a demo in the dark theme.

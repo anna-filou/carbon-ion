@@ -2,7 +2,7 @@
  * Carbon Ion — PebbleKit JS phone-side script
  *
  * 1. Gets device GPS location
- * 2. In parallel: fetches Open-Meteo weather + reverse geocode
+ * 2. In parallel: fetches weather and calendar events
  * 3. Sends all data to the watch via AppMessage
  *
  * Uses XMLHttpRequest (fetch() is not available in PebbleKit JS).
@@ -17,9 +17,8 @@
 /* 2.8.2: split into modules — net (HTTP), settings (Clay + settings dict),
  * calendar (Pebble app calendar source), wxsend (packing + cache), appmessage (transport), geo. */
 var C = require('./constants');
-var GEOCODE_BASE_URL = C.GEOCODE_BASE_URL, CACHE_KEY = C.CACHE_KEY, GEONAME_CACHE_KEY = C.GEONAME_CACHE_KEY;
+var CACHE_KEY = C.CACHE_KEY, GEONAME_CACHE_KEY = C.GEONAME_CACHE_KEY;
 var WEATHER_RETRY_ATTEMPTS = C.WEATHER_RETRY_ATTEMPTS, WEATHER_RETRY_BASE_DELAY_MS = C.WEATHER_RETRY_BASE_DELAY_MS;
-var GEOCODE_RETRY_ATTEMPTS = C.GEOCODE_RETRY_ATTEMPTS, GEOCODE_RETRY_BASE_DELAY_MS = C.GEOCODE_RETRY_BASE_DELAY_MS;
 var FETCH_DEDUPE_WINDOW_MS = C.FETCH_DEDUPE_WINDOW_MS, REQ_DEDUPE_WINDOW_MS = C.REQ_DEDUPE_WINDOW_MS;
 
 var buildInfo = {
@@ -35,6 +34,7 @@ var Clay = require('./clay');
 var clayConfig = require('./config');
 var clay = new Clay(clayConfig, require('./config/custom'), { autoHandleEvents: false });
 clay.registerComponent(require('./config/debug'));
+clay.registerComponent(require('./config/backup'));
 
 var net = require('./net');
 var appmsg = require('./appmessage');
@@ -50,7 +50,6 @@ var getStringSetting = settings.getStringSetting, getTempUnit = settings.getTemp
 var getStaticLocation = settings.getStaticLocation, getLocalityLanguage = settings.getLocalityLanguage;
 var fetchCalendarEvents = calendar.fetchCalendarEvents;
 var readCache = wxsend.readCache, writeCache = wxsend.writeCache;
-var getCachedGeoname = geo.getCachedGeoname, writeGeonameCache = geo.writeGeonameCache;
 
 var s_fetchStartedAt = 0;
 var s_lastHandledAt = 0;
@@ -102,9 +101,6 @@ function fetchAndSend(lat, lon, isStaticLocation) {
 	/* 3.0.3: was `var settings` (`clay` is taken by the Clay instance), which shadowed the settings module in this
 	 * whole function and made every fetch throw at settings.getFogVis. */
 	var claySettings = readClaySettings();
-	var geocodeEnabled = getBoolSetting(claySettings, 'SETTING_GEOCODE_ENABLED', true);
-	var locationOverride = getStringSetting(claySettings, 'SETTING_LOCATION_OVERRIDE', '');
-	var cachedGeoname;
 
 	var tempUnit = getTempUnit();
 	payload.temp_unit = tempUnit;
@@ -197,51 +193,10 @@ function fetchAndSend(lat, lon, isStaticLocation) {
 		tryFinish();
 	});
 
-	if (!geocodeEnabled) {
-		payload.city_name = locationOverride;
-		cityDone = true;
-		tryFinish();
-		return;
-	}
-
-	cachedGeoname = getCachedGeoname(lat, lon, !!isStaticLocation);
-	if (cachedGeoname) {
-		eventLog.log('geo_cache', 'name_hit');
-		payload.city_name = cachedGeoname;
-		cityDone = true;
-		tryFinish();
-		return;
-	}
-
-	// BigDataCloud reverse geocode for city name
-	var localityLanguage = getLocalityLanguage();
-	var geocodeUrl = GEOCODE_BASE_URL +
-		'?latitude=' + lat +
-		'&longitude=' + lon +
-		'&localityLanguage=' + encodeURIComponent(localityLanguage);
-
-	retryXhr(geocodeUrl, GEOCODE_RETRY_ATTEMPTS,
-		GEOCODE_RETRY_BASE_DELAY_MS, 'geocode fetch',
-		function (err, responseText) {
-			if (err) {
-				console.log('Carbon: geocode error: ' + err);
-				payload.city_name = '';
-				cityDone = true;
-				tryFinish();
-				return;
-			}
-			try {
-				var json = JSON.parse(responseText);
-				payload.city_name =
-					(json && (json.locality || json.city || json.principalSubdivision)) ||
-					'';
-				writeGeonameCache(lat, lon, payload.city_name, !!isStaticLocation);
-			} catch (e) {
-				payload.city_name = '';
-			}
-			cityDone = true;
-			tryFinish();
-		});
+	/* 1.0.0: no city name lookup (neither face shows the city). */
+	payload.city_name = '';
+	cityDone = true;
+	tryFinish();
 }
 
 /**

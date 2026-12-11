@@ -195,28 +195,10 @@ module.exports = [
 			},
 			{
 				"type": "toggle",
-				"messageKey": "SETTING_GEOCODE_ENABLED",
-				"label": "Detect city name",
-				"defaultValue": true,
-				"description": "Off shows your own text instead."
-			},
-			{
-				"type": "input",
-				"messageKey": "SETTING_LOCATION_OVERRIDE",
-				"label": "City text",
-				"defaultValue": "",
-				"attributes": {
-					"placeholder": "e.g. Home",
-					"maxlength": 23
-				},
-				"description": "Leave blank to hide."
-			},
-			{
-				"type": "toggle",
 				"messageKey": "SETTING_USE_STATIC_LOCATION",
 				"label": "Fixed coordinates",
 				"defaultValue": false,
-				"description": "Skip GPS for weather and city name."
+				"description": "Skip GPS for weather."
 			},
 			{
 				"type": "input",
@@ -1269,23 +1251,8 @@ module.exports = [
 		]
 	},
 	{
-		"type": "section",
-		"items": [
-			{
-				"type": "heading",
-				"defaultValue": "Backup"
-			},
-			{
-				"type": "text",
-				"id": "backup_export",
-				"defaultValue": "<small>Settings code loads here.</small>"
-			},
-			{
-				"type": "text",
-				"id": "backup_import",
-				"defaultValue": ""
-			}
-		]
+		"type": "backup",
+		"id": "backup"
 	},
 	{
 		"type": "submit",
