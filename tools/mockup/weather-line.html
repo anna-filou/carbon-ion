@@ -249,7 +249,7 @@ function face(ctx,S){
   line(x=>py(prob(x)),'#55aaff',2,false);
   line(x=>Math.round(ty(at(feels,x))),'#ffffff',1,true);
   line(x=>Math.round(ty(at(temps,x))),'#ff5555',2,false);
-  rect(ctx,NOW,T0-2,1,TH+2,'#fff');
+  {const y100=py(100);rect(ctx,NOW,y100,1,T0+TH-y100,'#fff');} // now line tops out at the 100 % chance level
   // hour ticks on clock hours + labels every 3 h (setting: Show hours)
   const NOWH=13+14/60;
   for(let k=Math.ceil(NOWH-PAST);k<=NOWH+HRS;k++){const x=hx(k-NOWH);if(x<0||x>=W)continue;const lbl=k%3==0;
