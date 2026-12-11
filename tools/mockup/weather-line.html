@@ -32,6 +32,7 @@ li{margin:2px 0}
    <br>4. nothing: "Dry for 7d"</li>
  <li>Top-line icons: drizzle = one drop, rain = three upright drops (pixel art, Picton Blue); snow = solid snowflake, storm = the bolt alone, all pixel art at the same size</li>
  <li>Calendar: if an event starts in the next 12 h, the top line adds a separator, a rounded calendar icon (thick frame, solid header) in that calendar's colour and "3h"</li>
+ <li>Steps icon: two shoeprints (no toes, taller soles)</li>
  <li>Icons: all about 15–16 px tall and centred on the text's cap height (top and bottom lines)</li>
  <li>Sun rays off by default; only the "Dry week, calm" face shows them</li>
  <li>Chart: light red temp, dashed white feels-like, blue chance of precipitation with Cobalt fill; night hatched; hour labels (setting <b>Show hours</b>)</li>
@@ -82,8 +83,8 @@ function moonBits(n){const r=[];const R=n/2-0.5;for(let y=0;y<n;y++){let s='';fo
 const Z=["####","..#.",".#..","####"];
 
 function feetBits(big){
-  const f=big?["#.#.#.","......",".####.","######","######","######",".#####","..###.","......","..###.","..###.","..##.."]
-             :["#.#..",".....",".###.","#####","#####",".####","..##.",".....","..##.","..##."];
+  const f=big?[".####.","######","######","######","######","######",".#####","..###.","......","..###.","..###.","..##.."]
+             :[".###.","#####","#####","#####","#####",".####","..##.",".....","..##.","..##."];
   const fw=f[0].length,gap=1,dy=big?3:2,w=fw*2+gap,h=f.length+dy;
   const g=Array.from({length:h},()=>Array(w).fill('.'));
   f.forEach((r,j)=>[...r].forEach((c,i)=>{if(c=='#'){g[j][fw-1-i]='#';g[j+dy][i+fw+gap]='#';}}));
