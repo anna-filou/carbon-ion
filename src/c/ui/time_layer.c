@@ -510,7 +510,7 @@ static void prv_layout_step_label(TimeLayer *tl) {
 #define TL_LINE_INK_TOP 10
 #define TL_LINE_CAP 14
 #define TL_TOP_INK_Y 3     /* block row of the upper line's ink */
-#define TL_BOTTOM_INK_Y 72 /* block row of the lower line's ink */
+#define TL_BOTTOM_INK_Y 78 /* block row of the lower line's ink (1.0.0: centred between clock and chart, 9 px each) */
 #define TL_CLOCK_INK_Y 23  /* block row of the clock's ink */
 #define TL_EDGE 3          /* date / sleep distance from the screen edges */
 #define TL_TOP_MARGIN 4    /* total side room the upper line keeps free */

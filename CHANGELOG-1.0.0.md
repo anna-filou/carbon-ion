@@ -56,7 +56,8 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - Wrist flick "Cycle range": tick which ranges the flick steps through (the Range setting is always included; fewer than 2 ticked = all).
 - Backup panel in the settings (collapsed, above Save): copy all settings as text (API keys left out) and paste them back later (Apply, then Save).
 - City name: no more lookup on every refresh, and the "Detect city name" / "City text" settings are gone. Instead, "Welcome to a new city" (on by default): after a move of 25 km or more the date line shows "Welcome to Berlin" for an hour, so you know the weather is for where you are. The name is asked from BigDataCloud only after such a move (permissions: api.bigdatacloud.net and api-bdc.io, which it redirects to).
-- Disconnect alert explained in the settings: a silent Bluetooth icon next to the clock, no vibration.
+- "Disconnect alert" is now "Disconnect icon", with a description: a silent Bluetooth badge left of the clock, no vibration.
+- Pebble Time 2: the date / steps / sleep line sits centred between the clock and the chart (9 px each side; it was 3 px under the clock).
 - The 7-day outlook uses Open-Meteo daily data when the chosen provider has no daily forecast.
 - Every provider now sends sustained wind.
 

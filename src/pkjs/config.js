@@ -1169,9 +1169,9 @@ module.exports = [
 			{
 				"type": "toggle",
 				"messageKey": "SETTING_SHOW_BT_ALERT",
-				"label": "Disconnect alert",
+				"label": "Disconnect icon",
 				"defaultValue": false,
-				"description": "Shows a Bluetooth icon next to the clock while the phone is disconnected. Silent: no vibration."
+				"description": "A red Bluetooth badge left of the clock while the phone is disconnected. Silent: no vibration."
 			},
 			{
 				"type": "toggle",
