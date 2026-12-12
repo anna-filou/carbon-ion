@@ -17,8 +17,7 @@ function inst(id, cal, start, end, allDay) {
 		all_day: { boolean: { value: !!allDay } }, calendar: { shortText: { text: cal } } } };
 }
 store['clay-settings'] = JSON.stringify({ SETTING_CALENDAR_SHOW: true, SETTING_TIMELINE_EVENT: '2',
-	SETTING_CALENDAR_NAME_1: 'Work', SETTING_CALENDAR_COLOR_1: '1', SETTING_CALENDAR_PLACE_2: '1',
-	SETTING_CALENDAR_OTHER: true });
+	SETTING_CALENDAR_NAME_1: 'Work', SETTING_CALENDAR_COLOR_1: '1', SETTING_CALENDAR_COLOR_2: '7', SETTING_CALENDAR_PLACE_2: '2' });
 
 /* ---- older Pebble app: no plugin sources → no events ---- */
 global.Pebble = {};
@@ -40,8 +39,8 @@ sub.onData({ pluginUuid: 'x', instances: [inst(0, 'Work', NOW + 3600, NOW + 5400
 check('No callback when unchanged', changes, 1);
 check('Stored events keep no names', /secret/.test(store.cached_plugin_events), false);
 cal.fetchCalendarEvents({}, function (p) {
-	check('Named calendar, others in grey, all-day skipped, ms timestamps scaled',
-		p.timeline_events.map(function (e) { return [e.start - NOW, e.color, e.place]; }), [[3600, 1, 0], [7200, 16, 0]]);
+	check('Named calendar; blank Calendar 2 takes the others (its colour, below); all-day skipped; ms scaled',
+		p.timeline_events.map(function (e) { return [e.start - NOW, e.color, e.place]; }), [[3600, 1, 0], [7200, 7, 2]]);
 });
 store['clay-settings'] = JSON.stringify({ SETTING_CALENDAR_SHOW: false, SETTING_TIMELINE_EVENT: '2' });
 cal.fetchCalendarEvents({}, function (p) { check('Toggle off: no events', p.timeline_events, []); });
@@ -55,8 +54,15 @@ var m0 = Math.floor(mid.getTime() / 1000);
 check('Midnight-to-midnight without flag counts as all-day', cal.isAllDay({ start: m0, end: m0 + 86400 }), true);
 check('Timed event from midnight is not all-day', cal.isAllDay({ start: m0, end: m0 + 3600 }), false);
 check('Row lookup is case-insensitive and trimmed', cal.rowFor(cal.getCalendarRows({ SETTING_CALENDAR_NAME_1: ' WORK ' }), 'work').color, 1);
-check('Names without "Other": unnamed calendars are skipped', cal.rowFor(cal.getCalendarRows({ SETTING_CALENDAR_NAME_1: 'A', SETTING_CALENDAR_NAME_2: 'B' }), 'C'), null);
-check('Calendar 2 named, 1 blank: only Calendar 2', cal.getCalendarRows({ SETTING_CALENDAR_NAME_2: 'B' }).map(function (r) { return [r.name, r.color]; }), [['b', 7]]);
+check('All 3 named: unnamed calendars are skipped', cal.rowFor(cal.getCalendarRows({ SETTING_CALENDAR_NAME_1: 'A', SETTING_CALENDAR_NAME_2: 'B', SETTING_CALENDAR_NAME_3: 'D' }), 'C'), null);
+check('Calendar 2 named, 1 blank: 1 takes the others', cal.getCalendarRows({ SETTING_CALENDAR_NAME_2: 'B' }).map(function (r) { return [r.name, r.color]; }), [['b', 7], ['', 1]]);
+check('Hidden catch-all drops the others', (function () {
+	var out = cal.eventsForWatch([{ start: NOW + 60, end: NOW + 120, calendar: 'Home' }, { start: NOW + 60, end: NOW + 120, calendar: 'Work' }],
+		{ SETTING_CALENDAR_NAME_1: 'Work', SETTING_CALENDAR_PLACE_2: '3' }, { windowStart: NOW - 3600, windowEnd: NOW + 3600 });
+	return out.map(function (e) { return e.color; });
+})(), [1]);
+check('Hidden named calendar is dropped too', cal.eventsForWatch([{ start: NOW + 60, end: NOW + 120, calendar: 'Work' }],
+	{ SETTING_CALENDAR_NAME_1: 'Work', SETTING_CALENDAR_PLACE_1: '3' }, { windowStart: NOW - 3600, windowEnd: NOW + 3600 }).length, 0);
 check('Alarm toggle packs colour and place', cal.packAlarmRows({ SETTING_ALARM_SHOW: true, SETTING_ALARM_COLOR: '4', SETTING_ALARM_PLACE: '1' }), 0x94);
 check('Alarm off packs nothing', cal.packAlarmRows({ SETTING_ALARM_COLOR: '4' }), 0);
 
@@ -67,12 +73,18 @@ var m = settings.migrateCalendarSettings({ SETTING_TIMELINE_EVENT: '1',
 	SETTING_CALENDAR_NAME_2: '', SETTING_CALENDAR_COLOR_2: '7',
 	SETTING_CALENDAR_NAME_3: 'Work', SETTING_CALENDAR_COLOR_3: '2', SETTING_CALENDAR_PLACE_3: '1' });
 check('Migrate: alarm row → alarm toggle with its colour/place', [m.SETTING_ALARM_SHOW, m.SETTING_ALARM_COLOR, m.SETTING_ALARM_PLACE], [true, '11', '2']);
-check('Migrate: named row → Calendar 1, blank row → Other calendars',
-	[m.SETTING_CALENDAR_NAME_1, m.SETTING_CALENDAR_COLOR_1, m.SETTING_CALENDAR_PLACE_1, m.SETTING_CALENDAR_NAME_2, m.SETTING_CALENDAR_OTHER, m.SETTING_CALENDAR_SHOW, m.SETTING_TIMELINE_EVENT],
-	['Work', '2', '1', '', true, true, '1']);
+check('Migrate: named row → Calendar 1, blank row → Calendar 2 (catch-all, its colour)',
+	[m.SETTING_CALENDAR_NAME_1, m.SETTING_CALENDAR_COLOR_1, m.SETTING_CALENDAR_PLACE_1, m.SETTING_CALENDAR_NAME_2, m.SETTING_CALENDAR_COLOR_2, m.SETTING_CALENDAR_PLACE_2, m.SETTING_CALENDAR_SHOW, m.SETTING_TIMELINE_EVENT],
+	['Work', '2', '1', '', '7', '0', true, '1']);
+m = settings.migrateCalendarSettings({ SETTING_CALENDAR_NAME_1: 'A', SETTING_CALENDAR_NAME_2: 'B', SETTING_CALENDAR_SOURCE_3: '1' });
+check('Migrate: two names + alarm row (no blank) → row 3 Hidden (others stay skipped)', m.SETTING_CALENDAR_PLACE_3, '3');
 check('Migrate: source keys dropped', 'SETTING_CALENDAR_SOURCE_1' in m, false);
 m = settings.migrateCalendarSettings({ SETTING_TIMELINE_EVENT: '0', SETTING_CALENDAR_COLOR_1: '5' });
-check('Migrate: Off → toggle off, all calendars in row colour', [m.SETTING_CALENDAR_SHOW, m.SETTING_TIMELINE_EVENT, m.SETTING_CALENDAR_NAME_1, m.SETTING_CALENDAR_COLOR_1, m.SETTING_CALENDAR_OTHER, m.SETTING_ALARM_SHOW], [false, '2', '', '5', false, false]);
+check('Migrate: Off → toggle off, all calendars in row colour', [m.SETTING_CALENDAR_SHOW, m.SETTING_TIMELINE_EVENT, m.SETTING_CALENDAR_NAME_1, m.SETTING_CALENDAR_COLOR_1, m.SETTING_CALENDAR_PLACE_1, m.SETTING_ALARM_SHOW], [false, '2', '', '5', '0', false]);
+m = settings.migrateCalendarSettings({ SETTING_CALENDAR_SHOW: true, SETTING_CALENDAR_NAME_1: 'Work', SETTING_CALENDAR_PLACE_2: '2', SETTING_CALENDAR_OTHER: true });
+check('Interim "Other calendars" on → blank Calendar 2 keeps its position, key dropped', [m.SETTING_CALENDAR_PLACE_2, 'SETTING_CALENDAR_OTHER' in m], ['2', false]);
+m = settings.migrateCalendarSettings({ SETTING_CALENDAR_SHOW: true, SETTING_CALENDAR_NAME_1: 'Work', SETTING_CALENDAR_OTHER: false });
+check('Interim "Other calendars" off → blank Calendar 2 set to Hidden', m.SETTING_CALENDAR_PLACE_2, '3');
 m = settings.migrateCalendarSettings({ SETTING_CALENDAR_SHOW: true, SETTING_CALENDAR_SOURCE_1: '1' });
 check('Migrate runs once', m.SETTING_CALENDAR_SOURCE_1, '1');
 check('Fresh install: nothing added', settings.migrateCalendarSettings({ SETTING_FORECAST_HOURS: '24' }), { SETTING_FORECAST_HOURS: '24' });

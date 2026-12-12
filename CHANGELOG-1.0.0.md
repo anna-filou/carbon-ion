@@ -48,7 +48,7 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 ## Phone and settings
 
 - Calendar events come from the Pebble app's calendar source (plugin `calendar/event`). On older Pebble apps no events are shown. The ICS URL option was removed. See `docs/ics-calendar.md` for how it worked and how to restore it.
-- Calendar settings: a "Show calendar events" toggle, then up to 3 calendars by name, each with its own colour and position (Calendar 2 and 3 appear once the one above has a name). No names: every calendar. "Other calendars" adds the unnamed ones in grey. Older row settings are converted on first run.
+- Calendar settings: a "Show calendar events" toggle, then up to 3 calendars by name, each with its own colour and position (Calendar 2 and 3 appear once the one above has a name). No names: every calendar. A row with a blank name after the named ones takes every other calendar, with that row's own colour and position. Position "Hidden" drops a row's calendars. All-day events are skipped. Older row settings are converted on first run.
 - All-day events are skipped: they drew as a block over the whole day and showed as the "next event" at midnight.
 - The next alarm is its own toggle (Alarm section) with colour and position, independent of calendar events. It shows the watch's own next alarm (built-in Alarms app).
 - The Android companion app is gone, and with it the phone alarm on the date line and the "exchange messages with the companion app" permission.
@@ -57,6 +57,7 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - Backup panel in the settings (collapsed, above Save): copy all settings as text (API keys left out) and paste them back later (Apply, then Save).
 - City name: no more lookup on every refresh, and the "Detect city name" / "City text" settings are gone. Instead, "Welcome to a new city" (on by default): after a move of 25 km or more the date line shows "Welcome to Berlin" for an hour, so you know the weather is for where you are. The name is asked from BigDataCloud only after such a move (permissions: api.bigdatacloud.net and api-bdc.io, which it redirects to).
 - "Disconnect alert" is now "Disconnect icon", with a description: a silent Bluetooth badge left of the clock, no vibration.
+- Sleep now adds up the night's actual sleep sessions (it used a daily-total estimate that could show 12 h, then 2 h 49 min, after a 9 h 49 min night).
 - Pebble Time 2: the date / steps / sleep line sits centred between the clock and the chart (9 px each side; it was 3 px under the clock).
 - The 7-day outlook uses Open-Meteo daily data when the chosen provider has no daily forecast.
 - Every provider now sends sustained wind.

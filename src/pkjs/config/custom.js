@@ -223,16 +223,14 @@ module.exports = function () {
 		var showItem = calItem('SETTING_CALENDAR_SHOW');
 		var on = !showItem || normalizeBool(showItem.get());
 		showIf(calItem('SETTING_TIMELINE_EVENT'), on);
-		var prevNamed = true, anyNamed = false;
+		var prevNamed = true;
 		for (var i = 1; i <= 3; i++) {
 			var named = calName(i) !== '';
 			var vis = on && (prevNamed || named);
 			showIf(clayConfig.getItemById('cal_h' + i), vis);
 			['NAME_', 'COLOR_', 'PLACE_'].forEach(function (k) { showIf(calItem('SETTING_CALENDAR_' + k + i), vis); });
 			prevNamed = vis && named;
-			anyNamed = anyNamed || named;
 		}
-		showIf(calItem('SETTING_CALENDAR_OTHER'), on && anyNamed);
 		var alarmItem = calItem('SETTING_ALARM_SHOW');
 		var alarmOn = alarmItem && normalizeBool(alarmItem.get());
 		showIf(calItem('SETTING_ALARM_COLOR'), alarmOn);

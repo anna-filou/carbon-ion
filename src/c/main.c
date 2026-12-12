@@ -226,23 +226,56 @@ static void prv_update_next_event(void) {
 /* 4.1.0: sleep for the line below the clock. Before noon: since 18:00
  * yesterday. After noon: today's naps from 12:00 if at least 1 h, else last
  * night (18:00 yesterday to 12:00). */
+#if defined(PBL_HEALTH) && !defined(DEMO_SCENARIO)
+typedef struct {
+	time_t from, to;
+	int sec;
+} SleepSum;
+
+static bool prv_sleep_cb(HealthActivity activity, time_t start, time_t end, void *ctx) {
+	SleepSum *s = ctx;
+	if (activity == HealthActivitySleep) { /* restful sleep lies inside sleep: not added */
+		if (start < s->from)
+			start = s->from;
+		if (end > s->to)
+			end = s->to;
+		if (end > start)
+			s->sec += (int)(end - start);
+	}
+	return true;
+}
+
+/* Seconds of recorded sleep sessions between `from` and `to`. */
+static int prv_sleep_between(time_t from, time_t to) {
+	SleepSum s = {from, to, 0};
+	if (to > from)
+		health_service_activities_iterate(HealthActivitySleep, from, to, HealthIterationDirectionFuture,
+		                                  prv_sleep_cb, &s);
+	return s.sec;
+}
+#endif
+
 static void prv_update_sleep(void) {
 	if (!s_time_layer)
 		return;
 #if defined(DEMO_SCENARIO)
 	time_layer_set_sleep(s_time_layer, 9 * 3600 + 33 * 60);
 #elif defined(PBL_HEALTH)
+	/* 1.0.0: real sleep sessions, clipped to the window. health_service_sum
+	 * over part of a day is "based on daily totals, weighted for the length
+	 * of the time range" (SDK docs), which gave e.g. 12 h on waking and
+	 * 2h49 later for a 9h49 night. */
 	time_t now = time(NULL);
 	time_t today = time_start_of_today();
 	time_t eve = today - 6 * 3600; /* 18:00 yesterday */
 	time_t noon = today + 12 * 3600;
 	int sec;
 	if (now < noon) {
-		sec = (int)health_service_sum(HealthMetricSleepSeconds, eve, now);
+		sec = prv_sleep_between(eve, now);
 	} else {
-		sec = (int)health_service_sum(HealthMetricSleepSeconds, noon, now);
+		sec = prv_sleep_between(noon, now); /* naps */
 		if (sec < 3600)
-			sec = (int)health_service_sum(HealthMetricSleepSeconds, eve, noon);
+			sec = prv_sleep_between(eve, noon);
 	}
 	time_layer_set_sleep(s_time_layer, sec);
 #else

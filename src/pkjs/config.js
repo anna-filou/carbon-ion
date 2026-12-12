@@ -664,7 +664,7 @@ module.exports = [
 					"placeholder": "All calendars",
 					"autocomplete": "off"
 				},
-				"description": "As your phone shows it. Blank: all calendars."
+				"description": "As your phone shows it. Blank: every calendar not named in another row."
 			},
 			{
 				"type": "select",
@@ -755,6 +755,10 @@ module.exports = [
 					{
 						"label": "Below the day bar",
 						"value": 2
+					},
+					{
+						"label": "Hidden",
+						"value": 3
 					}
 				]
 			},
@@ -862,6 +866,10 @@ module.exports = [
 					{
 						"label": "Below the day bar",
 						"value": 2
+					},
+					{
+						"label": "Hidden",
+						"value": 3
 					}
 				]
 			},
@@ -969,15 +977,12 @@ module.exports = [
 					{
 						"label": "Below the day bar",
 						"value": 2
+					},
+					{
+						"label": "Hidden",
+						"value": 3
 					}
 				]
-			},
-			{
-				"type": "toggle",
-				"messageKey": "SETTING_CALENDAR_OTHER",
-				"label": "Other calendars",
-				"defaultValue": false,
-				"description": "Also show calendars not named above, in grey."
 			}
 		]
 	},

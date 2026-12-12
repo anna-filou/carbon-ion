@@ -7,10 +7,10 @@
  * then shows no calendar events. The ICS link reader this replaced is
  * described in docs/ics-calendar.md.
  *
- * Settings (1.0.0): up to 3 named calendars, each with a colour and a place
- * on the day bar. No names: every calendar, in Calendar 1's colour and place.
- * "Other calendars" adds the unnamed ones in grey. All-day events are
- * skipped. The next alarm is its own toggle (packAlarmRows). The plugin has
+ * Settings (1.0.0): up to 3 calendar rows, each a name, a colour and a
+ * position (on / above / below the day bar, or hidden). A named row takes
+ * that calendar; the first blank row shown takes every calendar not named
+ * (all of them when no row is named). All-day events are skipped. The next alarm is its own toggle (packAlarmRows). The plugin has
  * no colour per calendar. Older settings are converted by
  * settings.migrateCalendarSettings.
  *
@@ -27,7 +27,6 @@ var EVENTS_KEY = 'cached_plugin_events';
 var SOURCE_LIMIT = 30;          /* soonest events asked of the plugin */
 var ROWS = 3;
 var ROW_COLOR_DEFAULTS = [1, 7, 2];
-var OTHER_COLOR = 16;          /* grey; daylight_layer.c prv_event_color */
 var ALARM_COLOR_DEFAULT = 11;  /* Melon */
 
 /** Events nearest/overlapping now first, capped; returned in start order. */
@@ -48,10 +47,11 @@ function getCalendarColorSetting(s, key, fallback) {
 	return n;
 }
 
-/** 0=on timeline, 1=above, 2=below */
-function getCalendarPlaceSetting(s, key, fallback) {
+var PLACE_HIDDEN = 3;
+/** 0=on timeline, 1=above, 2=below, 3=hidden (calendar rows only) */
+function getCalendarPlaceSetting(s, key, fallback, max) {
 	var n = parseInt(getStringSetting(s, key, String(fallback)), 10);
-	if (isNaN(n) || n < 0 || n > 2) return fallback;
+	if (isNaN(n) || n < 0 || n > (max === undefined ? 2 : max)) return fallback;
 	return n;
 }
 
@@ -75,23 +75,25 @@ function rowAt(s, i) {
 	return {
 		name: normName(getStringSetting(s, 'SETTING_CALENDAR_NAME_' + (i + 1), '')),
 		color: getCalendarColorSetting(s, 'SETTING_CALENDAR_COLOR_' + (i + 1), ROW_COLOR_DEFAULTS[i]),
-		place: getCalendarPlaceSetting(s, 'SETTING_CALENDAR_PLACE_' + (i + 1), 0),
+		place: getCalendarPlaceSetting(s, 'SETTING_CALENDAR_PLACE_' + (i + 1), 0, PLACE_HIDDEN),
 	};
 }
 
 /**
  * Calendar rows: [{name (normalised, '' = the rest), color, place}].
- * Named calendars; none named → one catch-all row from Calendar 1;
- * "Other calendars" → a grey catch-all row after the named ones.
+ * Every named row, plus the first blank row the settings page shows (row 1,
+ * or a row after a named one) as the catch-all for unnamed calendars. Rows
+ * set to Hidden stay in the list, so their calendars are dropped.
  */
 function getCalendarRows(s) {
-	var rows = [];
+	var rows = [], blank = null, prevNamed = true;
 	for (var i = 0; i < ROWS; i++) {
 		var r = rowAt(s, i);
 		if (r.name) rows.push(r);
+		else if (!blank && prevNamed) blank = r;
+		prevNamed = !!r.name;
 	}
-	if (!rows.length) return [rowAt(s, 0)];
-	if (getBoolSetting(s, 'SETTING_CALENDAR_OTHER', false)) rows.push({ name: '', color: OTHER_COLOR, place: 0 });
+	if (blank) rows.push(blank);
 	return rows;
 }
 
@@ -240,7 +242,7 @@ function eventsForWatch(events, s, win) {
 		if (isAllDay(e)) return;
 		if (!(e.start < win.windowEnd && e.end > win.windowStart)) return;
 		var row = rowFor(rows, e.calendar);
-		if (!row) return;
+		if (!row || row.place === PLACE_HIDDEN) return;
 		out.push({ start: e.start, end: e.end, allDay: !!e.allDay, color: row.color, place: row.place });
 	});
 	return pickNearest(out, MAX_TIMELINE_EVENTS);

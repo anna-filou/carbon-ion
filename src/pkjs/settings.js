@@ -153,7 +153,28 @@ function packFlickRanges(v) {
 	return m;
 }
 
+/* Index (0-based) of the blank row the settings page shows after the named
+ * ones (the catch-all), or -1. */
+function catchAllRow(f) {
+	var prevNamed = true;
+	for (var i = 1; i <= 3; i++) {
+		var named = String(f['SETTING_CALENDAR_NAME_' + i] || '').trim() !== '';
+		if (!named && prevNamed) return i - 1;
+		prevNamed = named;
+	}
+	return -1;
+}
+
 function migrateCalendarSettings(f) {
+	/* 1.0.0 interim builds had an "Other calendars" toggle (grey, on the bar);
+	 * now the blank row after the named ones takes them, or Hidden drops them. */
+	if (f.SETTING_CALENDAR_OTHER !== undefined) {
+		var other = f.SETTING_CALENDAR_OTHER === true || f.SETTING_CALENDAR_OTHER === 'true' || f.SETTING_CALENDAR_OTHER === 1;
+		var anyNamed = [1, 2, 3].some(function (n) { return String(f['SETTING_CALENDAR_NAME_' + n] || '').trim() !== ''; });
+		var c = catchAllRow(f);
+		if (anyNamed && !other && c >= 0) f['SETTING_CALENDAR_PLACE_' + (c + 1)] = '3';
+		delete f.SETTING_CALENDAR_OTHER;
+	}
 	if (f.SETTING_CALENDAR_SHOW !== undefined) return f;
 	var old = ['SETTING_TIMELINE_EVENT'];
 	for (var n = 1; n <= 3; n++) old.push('SETTING_CALENDAR_SOURCE_' + n, 'SETTING_CALENDAR_NAME_' + n);
@@ -178,11 +199,12 @@ function migrateCalendarSettings(f) {
 	var cals = rows.filter(function (r) { return !r.alarm; });
 	var named = cals.filter(function (r) { return r.name; });
 	var blank = cals.filter(function (r) { return !r.name; })[0];
-	/* No names: the catch-all row becomes Calendar 1 (all calendars). */
-	var keep = named.length ? named : [blank || { name: '', color: '1', place: '0' }];
-	f.SETTING_CALENDAR_OTHER = named.length > 0 && !!blank;
+	/* Named rows first, then the blank (catch-all) row. Without one, unnamed
+	 * calendars were skipped: the row after the named ones is set to Hidden. */
+	var keep = named.concat(blank ? [blank] : []);
+	if (!keep.length) keep = [{ name: '', color: '1', place: '0' }];
 	for (var j = 0; j < 3; j++) {
-		var r = keep[j] || { name: '', color: String(defs[j]), place: '0' };
+		var r = keep[j] || { name: '', color: String(defs[j]), place: (j === keep.length ? '3' : '0') };
 		f['SETTING_CALENDAR_NAME_' + (j + 1)] = r.name;
 		f['SETTING_CALENDAR_COLOR_' + (j + 1)] = r.color;
 		f['SETTING_CALENDAR_PLACE_' + (j + 1)] = r.place;
