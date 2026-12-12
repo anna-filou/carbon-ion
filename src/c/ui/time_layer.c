@@ -85,24 +85,24 @@ static const char *const s_bt_off_bits[STATUS_ICON_H] = {
 };
 
 /* 4.1.0: outlined speaker with an X (muted); ink only, no badge knock-out,
- * in the same 15 x 17 cell. */
+ * in the same 15 x 17 cell, centred on column 7 like the badge. */
 static const char *const s_quiet_bits[STATUS_ICON_H] = {
 	"               ",
 	"               ",
-	"      #        ",
-	"     ##        ",
-	"    # #        ",
-	"####  #        ",
-	"#     #        ",
-	"#     # #   #  ",
-	"#     #  # #   ",
-	"#     #   #    ",
-	"#     #  # #   ",
-	"#     # #   #  ",
-	"####  #        ",
-	"    # #        ",
-	"     ##        ",
-	"      #        ",
+	"       #       ",
+	"      ##       ",
+	"     # #       ",
+	" ####  #       ",
+	" #     #       ",
+	" #     # #   # ",
+	" #     #  # #  ",
+	" #     #   #   ",
+	" #     #  # #  ",
+	" #     # #   # ",
+	" ####  #       ",
+	"     # #       ",
+	"      ##       ",
+	"       #       ",
 	"               ",
 };
 
