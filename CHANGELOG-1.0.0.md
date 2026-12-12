@@ -57,7 +57,7 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - Backup panel in the settings (collapsed, above Save): copy all settings as text (API keys left out) and paste them back later (Apply, then Save).
 - City name: no more lookup on every refresh, and the "Detect city name" / "City text" settings are gone. Instead, "Welcome to a new city" (on by default): after a move of 25 km or more the date line shows "Welcome to Berlin" for an hour, so you know the weather is for where you are. The name is asked from BigDataCloud only after such a move (permissions: api.bigdatacloud.net and api-bdc.io, which it redirects to).
 - "Disconnect alert" is now "Disconnect icon", with a description: a silent Bluetooth badge left of the clock, no vibration.
-- Sleep now adds up the night's actual sleep sessions (it used a daily-total estimate that could show 12 h, then 2 h 49 min, after a 9 h 49 min night).
+- Sleep shows the watch's own daily sleep total, the number the Health app shows (the night is booked on the day you wake up; 0 after midnight until you sleep). It used a partial-day estimate that could show 12 h, then 2 h 49 min, after a 9 h 49 min night.
 - Pebble Time 2: the date / steps / sleep line sits centred between the clock and the chart (9 px each side; it was 3 px under the clock).
 - The 7-day outlook uses Open-Meteo daily data when the chosen provider has no daily forecast.
 - Every provider now sends sustained wind.
