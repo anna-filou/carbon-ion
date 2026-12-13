@@ -53,6 +53,7 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - The next alarm is its own toggle (Alarm section) with colour and position, independent of calendar events. It shows the watch's own next alarm (built-in Alarms app).
 - The Android companion app is gone, and with it the phone alarm on the date line and the "exchange messages with the companion app" permission.
 - Clock settings "Round the clock" (nearest 5, 10 or 15 min: with 5, 10:41 shows 10:40 and 10:43 shows 10:45) and "Don't be late" (+10 or +20 min). Both on: added first, then rounded. Only the big clock and its date change (the date turns over when the clock passes midnight); the chart, events and weather keep the real time.
+- Settings page: shorter descriptions, none where the label says it all, and bullets for options with several cases. The header credits Nils Reichhard (Carbon Ion) and Cory Hughart (Carbon).
 - Refresh every 2 or 3 hours, besides 15, 30 and 60 min.
 - Wrist flick "Cycle range": tick which ranges the flick steps through (the Range setting is always included; fewer than 2 ticked = all).
 - Backup panel in the settings (collapsed, above Save): copy all settings as text (API keys left out) and paste them back later (Apply, then Save).

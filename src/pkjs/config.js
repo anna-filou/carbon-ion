@@ -20,7 +20,7 @@ module.exports = [
 	},
 	{
 		"type": "text",
-		"defaultValue": "By PET Projects. Based on Carbon Ion by Nils Reich."
+		"defaultValue": "By PET Projects. Based on Carbon Ion by Nils Reichhard and Carbon by Cory Hughart."
 	},
 	{
 		"type": "section",
@@ -64,7 +64,7 @@ module.exports = [
 						"value": "weatherapi"
 					}
 				],
-				"description": "Keyed providers fall back to Open-Meteo if the key fails. Options below follow what the provider offers."
+				"description": "If a key fails, Open-Meteo is used instead."
 			},
 			{
 				"type": "select",
@@ -109,7 +109,7 @@ module.exports = [
 						"value": "ecmwf_ifs"
 					}
 				],
-				"description": "Regional models are sharper but shorter; missing hours come from Best match. Rain chance always comes from Open-Meteo (the chosen model where it has one, else Best match)."
+				"description": "Regional models are sharper but reach fewer days ahead; Best match fills the rest."
 			},
 			{
 				"type": "input",
@@ -121,7 +121,7 @@ module.exports = [
 					"autocomplete": "off",
 					"placeholder": "API key"
 				},
-				"description": "Stays on your phone; masked in diagnostics."
+				"description": "Stays on your phone."
 			},
 			{
 				"type": "text",
@@ -133,7 +133,7 @@ module.exports = [
 				"messageKey": "SETTING_OWM_ONECALL",
 				"label": "Use One Call 3.0",
 				"defaultValue": false,
-				"description": "Hourly data, 48 h. Needs the separate One Call subscription."
+				"description": "Needs the separate One Call subscription."
 			},
 			{
 				"type": "text",
@@ -258,14 +258,13 @@ module.exports = [
 						"value": 48
 					}
 				],
-				"description": "The past is narrow: it holds the temperature labels and is drawn dimmer."
 			},
 			{
 				"type": "toggle",
 				"messageKey": "SETTING_WRIST_FLICK",
 				"label": "Wrist flick",
 				"defaultValue": false,
-				"description": "Flick runs the action below (max. every 2 s). Also lights the screen."
+				"description": "Runs the action below and turns on the light."
 			},
 			{
 				"type": "select",
@@ -282,7 +281,7 @@ module.exports = [
 						"value": 1
 					}
 				],
-				"description": "Range: steps through the ranges ticked below. Layers: 1 ↔ 3 cloud rows."
+				"description": "• Range: steps through the ranges ticked below.<br>• Layers: switches between 1 and 3 cloud rows."
 			},
 			{
 				"type": "checkboxgroup",
@@ -290,7 +289,7 @@ module.exports = [
 				"label": "Ranges to cycle through",
 				"defaultValue": [true, true, true, true, true],
 				"options": ["12 h", "18 h", "24 h", "36 h", "48 h"],
-				"description": "Your Range setting above is always included. Fewer than 2: all ranges."
+				"description": "Your Range setting is always included."
 			},
 			{
 				"type": "select",
@@ -351,7 +350,7 @@ module.exports = [
 						"value": 1
 					}
 				],
-				"description": "Shades clouds light (checkered pale), normal or thick (checkered dark) from how much sunlight gets through; at night it is estimated from rain, cloud layers and cover; greyed out for providers without that data (OpenWeatherMap, WeatherAPI). Thunderstorms and heavy rain/snow stay solid dark."
+				"description": "From how much sunlight gets through:<br>• Light: pale checks<br>• Normal: plain<br>• Thick: dark checks<br>Storms and heavy rain or snow stay solid dark. Not available with OpenWeatherMap or WeatherAPI."
 			},
 			{
 				"type": "select",
@@ -433,7 +432,7 @@ module.exports = [
 						"value": 2
 					}
 				],
-				"description": "<b>Amount + colour</b>: taller bar = more rain (full at 8 mm/h); a brighter colour = higher chance (under 30 %, 30–60 %, over 60 %).<br><b>Probability</b>: taller bar = higher chance.<br><b>Amount + checked dots</b>: taller bar = more rain (full at 8 mm/h); the chance is the shading inside the bar (solid 70 %+, checkered 40 %+, dotted below).<br><b>Amount + line</b>: solid bars for the amount and a thin orange line for the chance, drawn down from the top like the bars (lower line = higher chance)."
+				"description": "• Amount + colour: height = amount, brighter = likelier<br>• Probability: height = chance<br>• Amount + checked dots: height = amount, denser = likelier<br>• Amount + line: height = amount, orange line = chance (lower = likelier)"
 			},
 			{
 				"type": "select",
@@ -454,7 +453,6 @@ module.exports = [
 						"value": 2
 					}
 				],
-				"description": "Thunder, snow, tornado, wind and fog markers."
 			},
 			{
 				"type": "select",
@@ -475,7 +473,7 @@ module.exports = [
 						"value": 2
 					}
 				],
-				"description": "Strong storms: hail, high instability (CAPE) or a high thunder probability, where the provider reports it."
+				"description": "Strong storms: hail, high instability or a high thunder chance."
 			},
 			{
 				"type": "toggle",
@@ -507,7 +505,6 @@ module.exports = [
 						"value": 3
 					}
 				],
-				"description": "Which snowfall hours get a snowflake."
 			},
 			{
 				"type": "select",
@@ -532,7 +529,7 @@ module.exports = [
 						"value": 3
 					}
 				],
-				"description": "Fog codes always count; stricter levels need lower visibility. Shown as wavy lines."
+				"description": "Stricter levels need lower visibility."
 			},
 			{
 				"type": "select",
@@ -561,27 +558,26 @@ module.exports = [
 						"value": "8"
 					}
 				],
-				"description": "Sustained wind on the Beaufort scale (6 Bft = 39–49 km/h). Marks those hours as a wind event with the Beaufort number; above 7 Bft it turns light red."
+				"description": "Sustained wind. 6 Bft = 39–49 km/h."
 			},
 			{
 				"type": "toggle",
 				"messageKey": "SETTING_FEELS_LIKE",
 				"label": "Show feels-like line",
-				"description": "Dashed line on the temperature chart for the feels-like (apparent) temperature. Off: only the real temperature is drawn and the chart uses its full height.",
+				"description": "Dashed line. Off: the temperature uses the full chart height.",
 				"defaultValue": true
 			},
 			{
 				"type": "toggle",
 				"messageKey": "SETTING_SHOW_HOURS",
 				"label": "Show hours",
-				"description": "Hour labels every 3 h under the temperature chart.",
 				"defaultValue": true
 			},
 			{
 				"type": "select",
 				"messageKey": "SETTING_MOON_PHASE",
 				"label": "Moon at midnight",
-				"description": "The marker on the day/night bar at midnight. Crescent is easier to tell apart from the sun.",
+				"description": "Crescent is easier to tell apart from the sun.",
 				"defaultValue": 0,
 				"options": [
 					{
@@ -632,7 +628,7 @@ module.exports = [
 				"messageKey": "SETTING_CALENDAR_SHOW",
 				"label": "Show calendar events",
 				"defaultValue": true,
-				"description": "From your phone's calendars through the Pebble app (needs a Pebble app with calendar access). All-day events are skipped. The next event within 12 h also shows above the clock."
+				"description": "From your phone's calendars, through the Pebble app.<br>• All-day events are skipped.<br>• The next event within 12 h also shows above the clock."
 			},
 			{
 				"type": "select",
@@ -664,7 +660,7 @@ module.exports = [
 					"placeholder": "All calendars",
 					"autocomplete": "off"
 				},
-				"description": "As your phone shows it. Blank: every calendar not named in another row."
+				"description": "As your phone shows it. Blank: all calendars not named in another row."
 			},
 			{
 				"type": "select",
@@ -998,7 +994,7 @@ module.exports = [
 				"messageKey": "SETTING_ALARM_SHOW",
 				"label": "Show next alarm",
 				"defaultValue": false,
-				"description": "Draws a diamond on the day bar at the watch's next alarm."
+				"description": "A diamond on the day bar. Built-in Alarms app only."
 			},
 			{
 				"type": "select",
@@ -1132,7 +1128,7 @@ module.exports = [
 						"value": 3
 					}
 				],
-				"description": "Marks on the timeline when the battery is expected to reach each level, from your own usage (it learns your daily pattern over about 3 days)."
+				"description": "When the battery should reach each level. Learns your usage in about 3 days."
 			}
 		]
 	},
@@ -1162,7 +1158,7 @@ module.exports = [
 						"value": 2
 					}
 				],
-				"description": "Auto: light from sunrise to sunset, dark at night and without weather data."
+				"description": "Auto: light from sunrise to sunset."
 			},
 			{
 				"type": "toggle",
@@ -1176,14 +1172,14 @@ module.exports = [
 				"messageKey": "SETTING_SHOW_BT_ALERT",
 				"label": "Disconnect icon",
 				"defaultValue": false,
-				"description": "A red Bluetooth badge left of the clock while the phone is disconnected. Silent: no vibration."
+				"description": "A red Bluetooth badge while the phone is disconnected. No vibration."
 			},
 			{
 				"type": "toggle",
 				"messageKey": "SETTING_WELCOME",
 				"label": "Welcome to a new city",
 				"defaultValue": true,
-				"description": "After you move 25 km or more, shows \"Welcome to Berlin\" on the date line for an hour, so you know the weather is for where you are. The city name comes from BigDataCloud, asked only after such a move."
+				"description": "After you move 25 km or more, shows \"Welcome to Berlin\" for an hour. The city name comes from BigDataCloud, asked only after such a move."
 			},
 			{
 				"type": "toggle",
@@ -1195,14 +1191,13 @@ module.exports = [
 				"type": "toggle",
 				"messageKey": "SETTING_STEP_DISPLAY",
 				"label": "Show steps",
-				"description": "Today's steps next to the clock.",
 				"defaultValue": true
 			},
 			{
 				"type": "toggle",
 				"messageKey": "SETTING_SHOW_SLEEP",
 				"label": "Show sleep",
-				"description": "Last night's sleep on the date line (after noon: today's naps if at least 1 h).",
+				"description": "Today's total from Pebble Health: last night plus any naps.",
 				"defaultValue": true
 			},
 			{
@@ -1253,7 +1248,7 @@ module.exports = [
 				"type": "select",
 				"messageKey": "SETTING_LEADING_ZERO",
 				"label": "Leading zero",
-				"description": "Auto: 24-hour clock shows 09:41, 12-hour clock shows 9:41. Without the zero the time stays centred.",
+				"description": "Auto: 09:41 on a 24-hour clock, 9:41 on a 12-hour clock.",
 				"defaultValue": 0,
 				"options": [
 					{ "label": "Auto", "value": 0 },
@@ -1265,7 +1260,7 @@ module.exports = [
 				"type": "select",
 				"messageKey": "SETTING_CLOCK_ROUND",
 				"label": "Round the clock",
-				"description": "Shows the nearest 5, 10 or 15 minutes: with 5, 10:41 shows 10:40 and 10:43 shows 10:45.",
+				"description": "To the nearest mark: with 5, 10:41 shows 10:40 and 10:43 shows 10:45.",
 				"defaultValue": 0,
 				"options": [
 					{ "label": "Off", "value": 0 },
@@ -1278,7 +1273,7 @@ module.exports = [
 				"type": "select",
 				"messageKey": "SETTING_CLOCK_AHEAD",
 				"label": "Don't be late",
-				"description": "Runs the clock ahead, and the date with it after midnight. Only the clock: the chart, events and weather keep the real time. Applied before rounding.",
+				"description": "Runs the clock ahead, and the date with it past midnight. The chart, events and weather keep the real time.",
 				"defaultValue": 0,
 				"options": [
 					{ "label": "Off", "value": 0 },
