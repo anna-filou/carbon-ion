@@ -137,6 +137,12 @@
     "resources": {
       "media": [
         {
+          "type": "bitmap",
+          "name": "IMAGE_MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
+        },
+        {
           "type": "font",
           "name": "CARBON_ICONS_12",
           "file": "fonts/IcoMoon-Regular.ttf",
