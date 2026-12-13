@@ -226,7 +226,8 @@ static void prv_update_next_event(void) {
 /* 1.0.0: sleep for the line below the clock: the same daily total the
  * Health app shows. The watch books a night on the day you wake up, so
  * today's total is last night (plus any nap); after midnight it is 0
- * until the new night is recorded.
+ * until the new night is recorded. Refreshed on Health sleep events and at
+ * midnight only.
  * Only whole days are asked for: health_service_sum over part of a day is
  * "based on daily totals, weighted for the length of the time range" (SDK
  * docs), which gave e.g. 12 h on waking and 2h49 later for a 9h49 night;
@@ -261,7 +262,8 @@ static void prv_tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 	time_layer_update(s_time_layer, tick_time, settings_get());
 	prv_update_steps();
 	prv_update_next_event();
-	if (tick_time->tm_min % 10 == 0)
+	/* Sleep follows the Health events; the daily total also resets at midnight. */
+	if (units_changed & DAY_UNIT)
 		prv_update_sleep();
 	bool bt_conn = connection_service_peek_pebble_app_connection();
 	bool quiet = quiet_time_is_active();
