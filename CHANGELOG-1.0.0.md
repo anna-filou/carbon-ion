@@ -64,7 +64,7 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 
 ## Technical
 
-- Launcher icon (`resources/images/menu_icon.png`, 25 x 25): sun, temperature curve and rain bars, instead of the default clock.
+- Launcher icon (`resources/images/menu_icon.png`, 25 x 25): a sun over a temperature wave on a black rounded tile, so it reads the same selected or not, instead of the default clock.
 
 - New AppMessage keys 10098–10114 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3, SETTING_MOON_PHASE; phone-only SETTING_CALENDAR_SHOW, SETTING_CALENDAR_OTHER, SETTING_ALARM_SHOW, SETTING_ALARM_COLOR, SETTING_ALARM_PLACE) 10112 SETTING_FLICK_RANGES, 10113 WELCOME_UNTIL (u32 epoch s), 10114 SETTING_WELCOME (phone-only) (bits 0-4 = 12/18/24/36/48 h; settings field flick_ranges appended). SETTING_CALENDAR_SOURCE_1..3 are only read for migration. Event colour 16 = grey (other calendars).
 - WEATHER_OUTLOOK is 12 bytes: type, kind, bft, days, start (u32 LE), end (u32 LE). Type 5 (temperature change): kind = tomorrow's high as int8 in the user's unit, days = 1 for °F.
