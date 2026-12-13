@@ -132,7 +132,9 @@
       "SETTING_ALARM_PLACE": 10111,
       "SETTING_FLICK_RANGES": 10112,
       "WELCOME_UNTIL": 10113,
-      "SETTING_WELCOME": 10114
+      "SETTING_WELCOME": 10114,
+      "SETTING_CLOCK_ROUND": 10115,
+      "SETTING_CLOCK_AHEAD": 10116
     },
     "resources": {
       "media": [

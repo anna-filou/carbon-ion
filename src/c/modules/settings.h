@@ -157,6 +157,8 @@ typedef enum {
 #define KEY_SETTING_LEADING_ZERO MESSAGE_KEY_SETTING_LEADING_ZERO /* 3.0.3: LeadingZeroMode */
 #define KEY_SETTING_FEELS_LIKE MESSAGE_KEY_SETTING_FEELS_LIKE /* 4.0.0: show the feels-like line (1 = on, default) */
 #define KEY_SETTING_SHOW_HOURS MESSAGE_KEY_SETTING_SHOW_HOURS /* 4.1.0: hour labels under the chart (1 = on, default) */
+#define KEY_SETTING_CLOCK_ROUND MESSAGE_KEY_SETTING_CLOCK_ROUND /* 1.0.0: 0/5/10/15 min */
+#define KEY_SETTING_CLOCK_AHEAD MESSAGE_KEY_SETTING_CLOCK_AHEAD /* 1.0.0: 0/10/20 min */
 #define KEY_SETTING_MOON_PHASE MESSAGE_KEY_SETTING_MOON_PHASE /* 4.1.0: 1 = moon phase at midnight, 0 = crescent (default) */
 #define KEY_SETTING_SHOW_SLEEP MESSAGE_KEY_SETTING_SHOW_SLEEP /* 4.1.0: last night's sleep under the clock (1 = on, default) */
 #define THEME_VALUE_AUTO 2 /* 4.1.0: SETTING_LIGHT_THEME 0 dark, 1 light, 2 auto (light from sunrise to sunset) */
@@ -241,6 +243,8 @@ typedef struct {
 	uint8_t flick_ranges;                /* 1.0.0: ranges the flick cycles through, bit i =
 	                                      * 12/18/24/36/48 h; 0 (default, old blobs) = all.
 	                                      * The Range setting is always included. */
+	uint8_t clock_round;                 /* 1.0.0: clock to the nearest 5/10/15 min; 0 = off */
+	uint8_t clock_ahead;                 /* 1.0.0: "Don't be late": clock 10/20 min ahead; 0 = off */
 } Settings;
 
 /* 2.8.0: false when the weather provider has no low/mid/high cloud layers;

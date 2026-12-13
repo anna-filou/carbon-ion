@@ -575,6 +575,10 @@ function buildSettingsDict(rawSettings) {
 	dict['SETTING_SHOW_HOURS'] = extractBool(rawSettings['SETTING_SHOW_HOURS']) === 0 ? 0 : 1;
 	dict['SETTING_SHOW_SLEEP'] = extractBool(rawSettings['SETTING_SHOW_SLEEP']) === 0 ? 0 : 1;
 	/* 4.1.0: midnight marker: 1 = real moon phase, 0 = crescent (default). */
+	var cr = extractInt(rawSettings['SETTING_CLOCK_ROUND']);
+	dict['SETTING_CLOCK_ROUND'] = cr === 5 || cr === 10 || cr === 15 ? cr : 0;
+	var ca = extractInt(rawSettings['SETTING_CLOCK_AHEAD']);
+	dict['SETTING_CLOCK_AHEAD'] = ca === 10 || ca === 20 ? ca : 0;
 	dict['SETTING_MOON_PHASE'] = extractInt(rawSettings['SETTING_MOON_PHASE']) === 1 ? 1 : 0;
 
 	var weatherEventDisp = extractInt(rawSettings['SETTING_WEATHER_EVENT_DISPLAY']);

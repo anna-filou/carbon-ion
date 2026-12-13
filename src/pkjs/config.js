@@ -1260,6 +1260,31 @@ module.exports = [
 					{ "label": "On", "value": 1 },
 					{ "label": "Off", "value": 2 }
 				]
+			},
+			{
+				"type": "select",
+				"messageKey": "SETTING_CLOCK_ROUND",
+				"label": "Round the clock",
+				"description": "Shows the nearest 5, 10 or 15 minutes: with 5, 10:41 shows 10:40 and 10:43 shows 10:45.",
+				"defaultValue": 0,
+				"options": [
+					{ "label": "Off", "value": 0 },
+					{ "label": "5 min", "value": 5 },
+					{ "label": "10 min", "value": 10 },
+					{ "label": "15 min", "value": 15 }
+				]
+			},
+			{
+				"type": "select",
+				"messageKey": "SETTING_CLOCK_AHEAD",
+				"label": "Don't be late",
+				"description": "Runs the clock ahead, and the date with it after midnight. Only the clock: the chart, events and weather keep the real time. Applied before rounding.",
+				"defaultValue": 0,
+				"options": [
+					{ "label": "Off", "value": 0 },
+					{ "label": "+10 min", "value": 10 },
+					{ "label": "+20 min", "value": 20 }
+				]
 			}
 		]
 	},

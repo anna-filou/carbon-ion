@@ -60,6 +60,8 @@ static const Settings s_defaults = {
     .sleep_off = 0,  /* 4.1.0: sleep shown */
     .moon_phase = 0, /* 4.1.0: crescent */
     .flick_ranges = 0, /* 1.0.0: all */
+    .clock_round = 0,
+    .clock_ahead = 0,
 };
 
 /* 2.9.3: event_hide is appended right where the 2.9.2 struct ended (no tail
@@ -133,6 +135,10 @@ void settings_init(void) {
 	if (s_settings.moon_phase > 1)
 		s_settings.moon_phase = 0;
 	s_settings.flick_ranges &= 0x1F;
+	if (s_settings.clock_round != 5 && s_settings.clock_round != 10 && s_settings.clock_round != 15)
+		s_settings.clock_round = 0;
+	if (s_settings.clock_ahead != 10 && s_settings.clock_ahead != 20)
+		s_settings.clock_ahead = 0;
 	if (s_settings.rain_height > RAIN_HEIGHT_AMOUNT_COLOR)
 		s_settings.rain_height = RAIN_HEIGHT_PROBABILITY;
 }
@@ -542,6 +548,18 @@ void settings_apply_from_message(DictionaryIterator *iter) {
 				prv_clear_overrides();
 			s_settings.flick_action = (uint8_t)a;
 		}
+	}
+
+	t = dict_find(iter, KEY_SETTING_CLOCK_ROUND); /* 1.0.0 */
+	if (t) {
+		int v = settings_tuple_int(t);
+		s_settings.clock_round = (v == 5 || v == 10 || v == 15) ? (uint8_t)v : 0;
+	}
+
+	t = dict_find(iter, KEY_SETTING_CLOCK_AHEAD); /* 1.0.0 */
+	if (t) {
+		int v = settings_tuple_int(t);
+		s_settings.clock_ahead = (v == 10 || v == 20) ? (uint8_t)v : 0;
 	}
 
 	t = dict_find(iter, KEY_SETTING_FLICK_RANGES); /* 1.0.0 */

@@ -52,6 +52,7 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 - All-day events are skipped: they drew as a block over the whole day and showed as the "next event" at midnight.
 - The next alarm is its own toggle (Alarm section) with colour and position, independent of calendar events. It shows the watch's own next alarm (built-in Alarms app).
 - The Android companion app is gone, and with it the phone alarm on the date line and the "exchange messages with the companion app" permission.
+- Clock settings "Round the clock" (nearest 5, 10 or 15 min: with 5, 10:41 shows 10:40 and 10:43 shows 10:45) and "Don't be late" (+10 or +20 min). Both on: added first, then rounded. Only the big clock and its date change (the date turns over when the clock passes midnight); the chart, events and weather keep the real time.
 - Refresh every 2 or 3 hours, besides 15, 30 and 60 min.
 - Wrist flick "Cycle range": tick which ranges the flick steps through (the Range setting is always included; fewer than 2 ticked = all).
 - Backup panel in the settings (collapsed, above Save): copy all settings as text (API keys left out) and paste them back later (Apply, then Save).
@@ -66,7 +67,7 @@ First release of Carbon Weather by PET Projects, a fork of Carbon Ion 4.0.0 by N
 
 - Launcher icon (`resources/images/menu_icon.png`, 25 x 25): a sun, a temperature wave and three rain bars on a white rounded tile, instead of the default clock.
 
-- New AppMessage keys 10098–10114 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3, SETTING_MOON_PHASE; phone-only SETTING_CALENDAR_SHOW, SETTING_CALENDAR_OTHER, SETTING_ALARM_SHOW, SETTING_ALARM_COLOR, SETTING_ALARM_PLACE) 10112 SETTING_FLICK_RANGES, 10113 WELCOME_UNTIL (u32 epoch s), 10114 SETTING_WELCOME (phone-only) (bits 0-4 = 12/18/24/36/48 h; settings field flick_ranges appended). SETTING_CALENDAR_SOURCE_1..3 are only read for migration. Event colour 16 = grey (other calendars).
+- New AppMessage keys 10098–10114 (SETTING_WIND_BFT, WEATHER_WIND_BFT, WEATHER_OUTLOOK, SETTING_SHOW_HOURS, SETTING_SHOW_SLEEP, SETTING_CALENDAR_NAME_1..3, SETTING_MOON_PHASE; phone-only SETTING_CALENDAR_SHOW, SETTING_CALENDAR_OTHER, SETTING_ALARM_SHOW, SETTING_ALARM_COLOR, SETTING_ALARM_PLACE) 10112 SETTING_FLICK_RANGES, 10113 WELCOME_UNTIL (u32 epoch s), 10114 SETTING_WELCOME (phone-only), 10115 SETTING_CLOCK_ROUND (0/5/10/15), 10116 SETTING_CLOCK_AHEAD (0/10/20; settings fields clock_round, clock_ahead appended) (bits 0-4 = 12/18/24/36/48 h; settings field flick_ranges appended). SETTING_CALENDAR_SOURCE_1..3 are only read for migration. Event colour 16 = grey (other calendars).
 - WEATHER_OUTLOOK is 12 bytes: type, kind, bft, days, start (u32 LE), end (u32 LE). Type 5 (temperature change): kind = tomorrow's high as int8 in the user's unit, days = 1 for °F.
 - Weather persist version 8. New persist key 13: welcome end time.
 - `DEMO_WELCOME=Berlin` shows the welcome in demo builds.

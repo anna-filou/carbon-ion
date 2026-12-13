@@ -606,6 +606,22 @@ static time_t prv_info_now(void) {
 	return time(NULL);
 }
 
+/* 1.0.0: the time the big clock (and its date) shows: "Don't be late" adds
+ * 10/20 min, then "Round the clock" goes to the nearest 5/10/15 min of the
+ * local hour (halfway rounds up: with 5, 10:42 -> 10:40, 10:43 -> 10:45). */
+static time_t prv_clock_time(time_t t, const Settings *st) {
+	t += (time_t)st->clock_ahead * 60;
+	int step = st->clock_round;
+	if (step) {
+		struct tm lt = *localtime(&t);
+		int rem = lt.tm_min % step;
+		t -= lt.tm_sec + rem * 60;
+		if (rem * 2 >= step)
+			t += step * 60;
+	}
+	return t;
+}
+
 static void prv_draw_top_line(TimeLayer *tl, GContext *ctx, int w, GColor fg, GColor sep_col) {
 	time_t now = prv_info_now();
 	char text[40];
@@ -758,7 +774,7 @@ static void prv_draw_bottom_line(TimeLayer *tl, GContext *ctx, int w, GColor fg)
 	}
 
 	/* Date, left-aligned, in whatever room is left */
-	time_t now = prv_info_now();
+	time_t now = prv_clock_time(prv_info_now(), st); /* the clock's date */
 	struct tm t = *localtime(&now);
 	char date[32];
 	prv_fit_date(tl, &t, steps_left - MIN_GAP - TL_EDGE, date, sizeof(date));
@@ -1080,6 +1096,12 @@ void time_layer_update(TimeLayer *layer, struct tm *tick_time,
 
 	bool is_24h = clock_is_24h_style();
 
+	/* 1.0.0: rounded / ahead clock; the date follows it. */
+	struct tm real_tm = *tick_time;
+	time_t shown_t = prv_clock_time(mktime(&real_tm), settings);
+	struct tm shown_tm = *localtime(&shown_t);
+	struct tm *clock_tm = (settings->clock_round || settings->clock_ahead) ? &shown_tm : tick_time;
+
 	// Time string
 	/* 3.0.3: Leading zero setting. Auto keeps the old behaviour (24 h shows
 	 * it, 12 h strips it). The box is always sized for "00:00"; without the
@@ -1088,7 +1110,7 @@ void time_layer_update(TimeLayer *layer, struct tm *tick_time,
 	bool strip = settings->leading_zero == LEADING_ZERO_OFF ||
 	             (settings->leading_zero == LEADING_ZERO_AUTO && !is_24h);
 	char tmp[8];
-	strftime(tmp, sizeof(tmp), is_24h ? "%H:%M" : "%I:%M", tick_time);
+	strftime(tmp, sizeof(tmp), is_24h ? "%H:%M" : "%I:%M", clock_tm);
 	const char *src = (strip && tmp[0] == '0') ? tmp + 1 : tmp;
 	strncpy(layer->time_buf, src, sizeof(layer->time_buf) - 1);
 	layer->time_buf[sizeof(layer->time_buf) - 1] = '\0';
@@ -1103,7 +1125,7 @@ void time_layer_update(TimeLayer *layer, struct tm *tick_time,
 	// Date — format string stored in settings; leading zeros stripped
 	// automatically. Full weekday name expanded if %A is used.
 	prv_format_date(layer->date_buf, sizeof(layer->date_buf), settings->date_format,
-	                tick_time);
+	                clock_tm);
 	text_layer_set_text(layer->date_label, layer->date_buf);
 
 #if defined(DEMO_SCENARIO)
