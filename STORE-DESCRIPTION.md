@@ -1,6 +1,6 @@
 Short description:
 
-Weather in words around the clock, with charts of the hours ahead above and below it.
+The weather in words, with charts of the hours ahead above and below the clock.
 
 Description:
 

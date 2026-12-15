@@ -10,7 +10,7 @@ A fork by **PET Projects** of [Carbon Ion](https://github.com/nilsreichhard/carb
 
 Short:
 
-> Weather in words around the clock, with charts of the hours ahead above and below it.
+> The weather in words, with charts of the hours ahead above and below the clock.
 
 Listing (plain text, also in `STORE-DESCRIPTION.md`; screenshots in `store/screenshots/`):
 
