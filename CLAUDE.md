@@ -8,3 +8,7 @@
 ## Mockups
 
 - `tools/mockup/*.html` render 1-bit-style mockups of the face at 200×228 (emery). Render with Playwright and save the PNG at the repo root.
+
+## Releases
+
+- Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: it builds and publishes a GitHub release with the `.pbw`. The tag must match `version` in package.json; notes come from `CHANGELOG-X.Y.Z.md`.

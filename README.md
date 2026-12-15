@@ -209,6 +209,12 @@ This will update `src/c/generated/icons.h` with the icon names and codepoints, w
 
 ---
 
+## Releasing
+
+1. Set `"version"` in `package.json` (e.g. `1.0.1`) and write `CHANGELOG-1.0.1.md`.
+2. Commit to `master`, then tag and push: `git tag v1.0.1 && git push origin v1.0.1`.
+3. The Release workflow (`.github/workflows/release.yml`) builds the watchface and publishes a GitHub release with `carbon-weather-1.0.1.pbw` attached and the changelog as notes. It stops if the tag and version don't match.
+
 ## Credits & Acknowledgements
 
 - **Original Project**: **Carbon Ion** is a specialized fork and overhaul developed by **Nils Reich** ([@nilsreichhard](https://github.com/nilsreichhard)), built upon the original open-source **[Carbon watchface](https://github.com/cr0ybot/carbon)** created by **Cory Hughart** ([@cr0ybot](https://github.com/cr0ybot) / [coryhughart.com](https://coryhughart.com)).

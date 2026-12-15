@@ -1,0 +1,49 @@
+# Builds the watchface and publishes a GitHub release when a version tag
+# (e.g. v1.0.1) is pushed. The tag must match "version" in package.json.
+# Release notes come from CHANGELOG-<version>.md when that file exists.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check tag matches package.json version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${VERSION}" >&2
+            exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Install Pebble SDK
+        run: |
+          pipx install pebble-tool==5.3.3
+          pebble sdk install 4.44
+
+      - name: Build
+        run: |
+          pebble build
+          cp build/*.pbw "carbon-weather-${VERSION}.pbw"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="CHANGELOG-${VERSION}.md"
+          if [ -f "$NOTES" ]; then set -- --notes-file "$NOTES"; else set -- --generate-notes; fi
+          gh release create "${GITHUB_REF_NAME}" "carbon-weather-${VERSION}.pbw" \
+            --title "Carbon Weather ${VERSION}" "$@"
