@@ -6,6 +6,12 @@
 
 A fork by **PET Projects** of [Carbon Ion](https://github.com/nilsreichhard/carbon-ion) by **Nils Reich** ([@nilsreichhard](https://github.com/nilsreichhard)), itself based on the original [Carbon watchface](https://github.com/cr0ybot/carbon) by **Cory Hughart** ([@cr0ybot](https://github.com/cr0ybot)). It has its own app ID, so it installs next to Carbon Ion. See `CHANGELOG-1.0.0.md` for what changed.
 
+## Store description
+
+> Weather in words above the clock, a meteogram of the hours ahead below it.
+
+The full listing text is in `STORE-DESCRIPTION.md`, screenshots in `store/screenshots/`.
+
 ## Features
 
 - **Flexible Rolling Timeline (12h–48h)**: Configurable forecast horizons (12h, 18h, 24h, 36h, 48h) with a fixed 1/5 past ratio anchoring the current time needle at 20% width.

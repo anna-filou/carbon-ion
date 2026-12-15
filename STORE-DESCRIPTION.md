@@ -1,4 +1,4 @@
-**Short summary:** A weather timeline watchface that tells you, in words, what's coming: rain, wind, a big temperature change or dry days, above a meteogram of the hours ahead.
+**Short summary:** Weather in words above the clock, a meteogram of the hours ahead below it.
 
 # Carbon Weather
 
