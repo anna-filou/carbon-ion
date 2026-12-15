@@ -1,4 +1,4 @@
-[![License: GPL-3.0](https://img.shields.io/badge/License-GPL_3.0-blue.svg)](LICENSE)
+[![Get it on the Pebble App Store](https://img.shields.io/badge/Get_it_on-Pebble_App_Store-00AAAA)](https://apps.repebble.com/carbon-weather_b344feeafe1b4f578b918229) [![License: GPL-3.0](https://img.shields.io/badge/License-GPL_3.0-blue.svg)](LICENSE)
 
 # Carbon Weather — Pebble Weather Watchface
 
