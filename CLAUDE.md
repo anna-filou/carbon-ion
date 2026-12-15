@@ -11,7 +11,7 @@
 
 ## Releases
 
-- Publishing a GitHub release (tag `vX.Y.Z`) runs `.github/workflows/release.yml`: it builds and attaches the `.pbw`. The tag must match `version` in package.json; the notes are replaced by `CHANGELOG-X.Y.Z.md`. Pushing tags from a cloud session is blocked, so the owner publishes the release on github.com.
+- `.github/workflows/release.yml` (the same file as in the PET Projects apps) releases the app with its `.pbw`. Bump `version` in package.json first, then either run it (Actions > Release > Run workflow: it makes the tag `vX.Y.Z` and the release) or publish a release on github.com with that tag (it builds the tag and attaches the `.pbw`). The notes come from `CHANGELOG-X.Y.Z.md` if it exists. Pushing tags and creating releases from a cloud session are blocked, so the owner starts the release.
 
 ## Store submission
 
