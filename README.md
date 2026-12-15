@@ -12,7 +12,7 @@ Short:
 
 > The weather in words, with charts of the hours ahead above and below the clock.
 
-Listing (plain text, also in `STORE-DESCRIPTION.md`; screenshots in `store/screenshots/`):
+Listing (plain text, also in `STORE-DESCRIPTION.md`; screenshots in `store/screenshots/`, store icons (80 and 144 px) in `store/art/`):
 
 ```text
 A weather watchface that tells you what's coming in plain words, with two charts of the next 12 to 48 hours.
