@@ -1,7 +1,7 @@
 # When a release is published on GitHub (Releases > Draft a new release,
 # tag e.g. v1.0.1), this builds the watchface and attaches the .pbw to it.
 # The tag must match "version" in package.json. If CHANGELOG-<version>.md
-# exists and the release has no notes, it becomes the release notes.
+# exists, it replaces the release notes (GitHub pre-fills them).
 name: Release
 
 on:
@@ -49,7 +49,6 @@ jobs:
         run: |
           gh release upload "${TAG}" "carbon-weather-${VERSION}.pbw" --clobber
           NOTES="CHANGELOG-${VERSION}.md"
-          BODY=$(gh release view "${TAG}" --json body -q .body)
-          if [ -f "$NOTES" ] && [ -z "$BODY" ]; then
+          if [ -f "$NOTES" ]; then
             gh release edit "${TAG}" --notes-file "$NOTES"
           fi

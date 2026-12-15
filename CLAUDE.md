@@ -11,4 +11,4 @@
 
 ## Releases
 
-- Publishing a GitHub release (tag `vX.Y.Z`) runs `.github/workflows/release.yml`: it builds and attaches the `.pbw`. The tag must match `version` in package.json; empty notes are filled from `CHANGELOG-X.Y.Z.md`. Pushing tags from a cloud session is blocked, so the owner publishes the release on github.com.
+- Publishing a GitHub release (tag `vX.Y.Z`) runs `.github/workflows/release.yml`: it builds and attaches the `.pbw`. The tag must match `version` in package.json; the notes are replaced by `CHANGELOG-X.Y.Z.md`. Pushing tags from a cloud session is blocked, so the owner publishes the release on github.com.

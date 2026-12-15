@@ -212,8 +212,8 @@ This will update `src/c/generated/icons.h` with the icon names and codepoints, w
 ## Releasing
 
 1. Set `"version"` in `package.json` (e.g. `1.0.1`), write `CHANGELOG-1.0.1.md` and commit to `master`.
-2. On GitHub: Releases > Draft a new release. Type a new tag `v1.0.1` (target: `master`), title it, leave the notes empty, and click Publish.
-3. The Release workflow (`.github/workflows/release.yml`) builds the watchface, attaches `carbon-weather-1.0.1.pbw` and fills empty notes from the changelog. It stops if the tag and version don't match.
+2. On GitHub: Releases > Draft a new release. Type a new tag `v1.0.1` (target: `master`), title it and click Publish (whatever is in the notes gets replaced).
+3. The Release workflow (`.github/workflows/release.yml`) builds the watchface, attaches `carbon-weather-1.0.1.pbw` and sets the notes from the changelog. It stops if the tag and version don't match.
 
 ## Credits & Acknowledgements
 
