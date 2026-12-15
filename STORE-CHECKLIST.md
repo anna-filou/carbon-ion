@@ -1,0 +1,35 @@
+# Store submission checklist
+
+Everything the Pebble store needs, so nothing is forgotten. Agents: work through this before any store submission or update, and tick items here as they are done.
+
+Submit on the Developer Dashboard: https://developer.repebble.com/dashboard
+
+## App
+
+- [x] `package.json`: `displayName` (name on the watch), `author`, a new `version` (a version can never be reused), `targetPlatforms` (emery and gabbro)
+- [x] Launcher icon: 25×25 PNG, `resources/images/menu_icon.png`, `"menuIcon": true` in `package.json`. Must look right in the watch's app list, selected and not
+- [x] Only the capabilities the app uses (location, internet domains, etc.)
+- [x] Release build: `pebble build`, tested on the watch
+
+## Images
+
+- [x] Small store icon, 80×80 (store/art/store-icon-80.png). Required, shown beside the name in lists
+- [x] Large store icon, 144×144 (store/art/store-icon-144.png). Made by `store/art/make_store_icons.py`
+- Store icon style, shared by all PET Projects apps: the app's icon as pixel art on a 23×23 grid, 2 px black outline, white fill, black 2 px strokes, at most one accent colour; scaled ×2 (80) and ×4 (144) in whole pixels, centred on one flat light colour from the Pebble palette (3 Tasks: Picton Blue, Dial Timer: Sunset Orange, Carbon Weather: Tiffany Blue)
+- [x] Screenshots in `store/screenshots/`: exact screen size (200×228 on Pebble Time 2, 260×260 on Pebble Round 2), no watch frame, up to 5 per platform, GIFs allowed, named `<platform>_<n>.png`. **The first one is the app's picture in store lists**, so make it the best
+- [ ] Banner, 720×320 (optional). Not wanted for now
+
+## Text
+
+The listing text is in `STORE-DESCRIPTION.md` (also in the README).
+
+
+- [x] Short description: one line
+- [x] Description: plain text (no formatting), a short overview of why the app is useful, then a `Features:` list with `- ` bullets
+- [x] Credits: if the app is a fork, say what it started from and who made it
+- [x] Category: none for watchfaces
+- [x] Source code link: the GitHub repository
+
+## Release
+
+- [ ] Upload the `.pbw` on the dashboard (new apps: create the listing; updates: the app → **New Release**)
